@@ -24,6 +24,8 @@ class BtService(private val context: Context) {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val MAX_RECONNECT_RETRIES = 5
         private const val RECONNECT_DELAY_MS = 3000L
+        private const val CONNECT_ATTEMPTS = 8      // как терминал: упорные повторные попытки
+        private const val CONNECT_RETRY_DELAY = 2000L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,21 +70,8 @@ class BtService(private val context: Context) {
         doConnect(device)
     }
 
-    // Методика Serial Bluetooth Terminal: insecure SPP первым,
-    // затем secure, затем прямые каналы 1..3
-    private fun makeSockets(device: BluetoothDevice): List<Pair<String, BluetoothSocket>> {
-        val list = mutableListOf<Pair<String, BluetoothSocket>>()
-        try { list.add("insecure SPP" to device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
-        try { list.add("secure SPP" to device.createRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
-        for (ch in 1..3) {
-            try {
-                val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-                list.add("канал $ch" to (m.invoke(device, ch) as BluetoothSocket))
-            } catch (_: Exception) {}
-        }
-        return list
-    }
-
+    // Методика Serial Bluetooth Terminal: один insecure SPP-сокет,
+    // упорные повторные попытки подключения
     @SuppressLint("MissingPermission")
     private fun doConnect(device: BluetoothDevice) {
         disconnectInternal()
@@ -101,29 +90,19 @@ class BtService(private val context: Context) {
         scope.launch {
             val devName = try { device.name } catch (_: SecurityException) { "?" }
             val devAddr = try { device.address } catch (_: SecurityException) { "?" }
-            val bond = try { device.bondState } catch (_: SecurityException) { -1 }
-            val bondStr = when (bond) {
-                BluetoothDevice.BOND_BONDED -> "сопряжён"
-                BluetoothDevice.BOND_NONE -> "НЕ сопряжён!"
-                else -> "..."
-            }
-            log("Подключаюсь к: $devName [$devAddr] ($bondStr)")
+            log("Подключаюсь к: $devName [$devAddr]")
 
-            // Обновляем SDP-запись модуля — лечит устаревший кэш сервисов
-            try {
-                device.fetchUuidsWithSdp()
-                delay(500)
-            } catch (_: Exception) {}
-
-            val sockets = makeSockets(device)
-            if (sockets.isEmpty()) {
-                _state.update { it.copy(lastError = "Не удалось создать сокет BT", reconnecting = false) }
-                return@launch
-            }
-            for ((idx, pair) in sockets.withIndex()) {
-                val (label, s) = pair
+            var lastError: String = ""
+            for (attempt in 1..CONNECT_ATTEMPTS) {
+                val s: BluetoothSocket = try {
+                    device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
+                } catch (e: Exception) {
+                    _state.update { it.copy(lastError = "Не удалось создать сокет: ${e.message}") }
+                    return@launch
+                }
                 try {
                     s.connect()
+                    // Успех
                     socket = s
                     output = s.outputStream
                     reconnectAttempts = 0
@@ -131,17 +110,18 @@ class BtService(private val context: Context) {
                         it.copy(btConnected = true, btDeviceName = devName,
                                 reconnecting = false, lastError = null)
                     }
-                    log("Подключено: $devName ($label)")
+                    log("Подключено: $devName (попытка $attempt)")
                     startReading(s)
                     return@launch
                 } catch (e: Exception) {
-                    log("$label: ${e.javaClass.simpleName}: ${e.message}")
+                    lastError = "${e.javaClass.simpleName}: ${e.message}"
+                    log("Попытка $attempt/$CONNECT_ATTEMPTS: $lastError")
                     try { s.close() } catch (_: Exception) {}
-                    // Даём модулю «перевести дух» между попытками
-                    delay(500)
+                    delay(CONNECT_RETRY_DELAY)
                 }
             }
-            _state.update { it.copy(btConnected = false, reconnecting = false) }
+            log("Все $CONNECT_ATTEMPTS попыток не удались")
+            _state.update { it.copy(btConnected = false, reconnecting = false, lastError = "Не подключилось: $lastError") }
             scheduleReconnect()
         }
     }
