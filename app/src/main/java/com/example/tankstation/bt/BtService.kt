@@ -50,16 +50,17 @@ class BtService(private val context: Context) {
                 PackageManager.PERMISSION_GRANTED
     }
 
+    private fun adapter(): BluetoothAdapter? =
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+
     @SuppressLint("MissingPermission")
     fun pairedDevices(): List<BluetoothDevice> {
         if (!hasPermission()) return emptyList()
-        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE)
-                as? BluetoothManager)?.adapter ?: return emptyList()
-        if (!adapter.isEnabled) return emptyList()
-        return adapter.bondedDevices?.toList() ?: emptyList()
+        val a = adapter() ?: return emptyList()
+        if (!a.isEnabled) return emptyList()
+        return a.bondedDevices?.toList() ?: emptyList()
     }
 
-    @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice) {
         manualDisconnect = false
         lastDevice = device
@@ -70,37 +71,71 @@ class BtService(private val context: Context) {
     @SuppressLint("MissingPermission")
     private fun doConnect(device: BluetoothDevice) {
         disconnectInternal()
+
+        if (!hasPermission()) {
+            _state.update { it.copy(lastError = "Нет разрешения Bluetooth", reconnecting = false) }
+            return
+        }
+        val a = adapter()
+        if (a == null || !a.isEnabled) {
+            _state.update { it.copy(lastError = "Bluetooth выключен", reconnecting = false) }
+            return
+        }
+        // Важно: отменяем поиск устройств — иначе connect() часто падает
+        try { a.cancelDiscovery() } catch (_: Exception) {}
+
         scope.launch {
+            val s = createSocket(device)
+            if (s == null) {
+                _state.update { it.copy(lastError = "Не удалось создать сокет BT", reconnecting = false) }
+                return@launch
+            }
             try {
-                val s = device.createRfcommSocketToServiceRecord(SPP_UUID)
                 s.connect()
                 socket = s
                 output = s.outputStream
                 reconnectAttempts = 0
+                val name = try { device.name } catch (_: SecurityException) { "?" }
                 _state.update {
-                    it.copy(btConnected = true, btDeviceName = device.name ?: "?", reconnecting = false)
+                    it.copy(btConnected = true, btDeviceName = name,
+                            reconnecting = false, lastError = null)
                 }
+                log("Подключено: $name")
                 startReading(s)
             } catch (e: Exception) {
+                try { s.close() } catch (_: Exception) {}
+                log("Ошибка подключения: ${e.javaClass.simpleName}: ${e.message}")
                 _state.update { it.copy(btConnected = false, reconnecting = false) }
                 scheduleReconnect()
             }
         }
     }
 
+    // Три способа создать сокет: сначала стандартный безопасный,
+    // потом небезопасный, в конце обходной через рефлексию
+    private fun createSocket(device: BluetoothDevice): BluetoothSocket? {
+        try { return device.createRfcommSocketToServiceRecord(SPP_UUID) } catch (_: Exception) {}
+        try { return device.createInsecureRfcommSocketToServiceRecord(SPP_UUID) } catch (_: Exception) {}
+        return try {
+            val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+            m.invoke(device, 1) as BluetoothSocket
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun scheduleReconnect() {
         if (manualDisconnect) return
         if (reconnectAttempts >= MAX_RECONNECT_RETRIES) {
-            _state.update { it.copy(lastError = "Не удалось переподключиться", reconnecting = false) }
+            _state.update { it.copy(lastError = "Не удалось переподключиться (см. Лог)", reconnecting = false) }
             return
         }
         reconnectAttempts++
-        _state.update { it.copy(reconnecting = true, lastError = "Переподключение... ($reconnectAttempts/$MAX_RECONNECT_RETRIES)") }
+        _state.update { it.copy(reconnecting = true,
+                lastError = "Переподключение... ($reconnectAttempts/$MAX_RECONNECT_RETRIES)") }
         scope.launch {
             delay(RECONNECT_DELAY_MS)
-            if (!manualDisconnect && lastDevice != null) {
-                doConnect(lastDevice!!)
-            }
+            if (!manualDisconnect && lastDevice != null) doConnect(lastDevice!!)
         }
     }
 
@@ -189,8 +224,7 @@ class BtService(private val context: Context) {
 
     private fun log(s: String) {
         _state.update { st ->
-            val newLog = (st.log + s).takeLast(50)
-            st.copy(log = newLog)
+            st.copy(log = (st.log + s).takeLast(50))
         }
     }
 
