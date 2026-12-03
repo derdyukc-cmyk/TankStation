@@ -68,7 +68,6 @@ class BtService(private val context: Context) {
         doConnect(device)
     }
 
-    // Три способа создать сокет. Пробуем по очереди, пока какой-нибудь не подключится
     private fun makeSockets(device: BluetoothDevice): List<BluetoothSocket> {
         val list = mutableListOf<BluetoothSocket>()
         try { list.add(device.createRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
@@ -93,29 +92,39 @@ class BtService(private val context: Context) {
             _state.update { it.copy(lastError = "Bluetooth выключен", reconnecting = false) }
             return
         }
-        // Обязательно гасим поиск устройств, иначе connect() часто отказывает
         try { a.cancelDiscovery() } catch (_: Exception) {}
 
         scope.launch {
-            val sockets = makeSockets(device)
+            // ДИАГНОСТИКА: показываем, к какому именно устройству подключаемся
+            val devName = try { device.name } catch (_: SecurityException) { "?" }
+            val devAddr = try { device.address } catch (_: SecurityException) { "?" }
+            val bond = try { device.bondState } catch (_: SecurityException) { -1 }
+            val bondStr = when (bond) {
+                BluetoothDevice.BOND_BONDED -> "сопряжён"
+                BluetoothDevice.BOND_NONE -> "НЕ сопряжён!"
+                else -> "..."
+            }
+            log("Подключаюсь к: $devName [$devAddr] ($bondStr)")
+
+            // Берём свежий объект устройства по MAC — на всякий случай
+            val fresh = try { a.getRemoteDevice(devAddr) } catch (_: Exception) { device }
+
+            val sockets = makeSockets(fresh)
             if (sockets.isEmpty()) {
                 _state.update { it.copy(lastError = "Не удалось создать сокет BT", reconnecting = false) }
                 return@launch
             }
-            log("Попытка подключения (${sockets.size} способа)...")
             for ((idx, s) in sockets.withIndex()) {
                 try {
                     s.connect()
-                    // Успех
                     socket = s
                     output = s.outputStream
                     reconnectAttempts = 0
-                    val name = try { device.name } catch (_: SecurityException) { "?" }
                     _state.update {
-                        it.copy(btConnected = true, btDeviceName = name,
+                        it.copy(btConnected = true, btDeviceName = devName,
                                 reconnecting = false, lastError = null)
                     }
-                    log("Подключено: $name (способ ${idx + 1})")
+                    log("Подключено: $devName (способ ${idx + 1})")
                     startReading(s)
                     return@launch
                 } catch (e: Exception) {
@@ -123,7 +132,6 @@ class BtService(private val context: Context) {
                     try { s.close() } catch (_: Exception) {}
                 }
             }
-            // Ни один способ не сработал
             _state.update { it.copy(btConnected = false, reconnecting = false) }
             scheduleReconnect()
         }
