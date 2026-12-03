@@ -68,6 +68,18 @@ class BtService(private val context: Context) {
         doConnect(device)
     }
 
+    // Три способа создать сокет. Пробуем по очереди, пока какой-нибудь не подключится
+    private fun makeSockets(device: BluetoothDevice): List<BluetoothSocket> {
+        val list = mutableListOf<BluetoothSocket>()
+        try { list.add(device.createRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
+        try { list.add(device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
+        try {
+            val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+            list.add(m.invoke(device, 1) as BluetoothSocket)
+        } catch (_: Exception) {}
+        return list
+    }
+
     @SuppressLint("MissingPermission")
     private fun doConnect(device: BluetoothDevice) {
         disconnectInternal()
@@ -81,46 +93,39 @@ class BtService(private val context: Context) {
             _state.update { it.copy(lastError = "Bluetooth выключен", reconnecting = false) }
             return
         }
-        // Важно: отменяем поиск устройств — иначе connect() часто падает
+        // Обязательно гасим поиск устройств, иначе connect() часто отказывает
         try { a.cancelDiscovery() } catch (_: Exception) {}
 
         scope.launch {
-            val s = createSocket(device)
-            if (s == null) {
+            val sockets = makeSockets(device)
+            if (sockets.isEmpty()) {
                 _state.update { it.copy(lastError = "Не удалось создать сокет BT", reconnecting = false) }
                 return@launch
             }
-            try {
-                s.connect()
-                socket = s
-                output = s.outputStream
-                reconnectAttempts = 0
-                val name = try { device.name } catch (_: SecurityException) { "?" }
-                _state.update {
-                    it.copy(btConnected = true, btDeviceName = name,
-                            reconnecting = false, lastError = null)
+            log("Попытка подключения (${sockets.size} способа)...")
+            for ((idx, s) in sockets.withIndex()) {
+                try {
+                    s.connect()
+                    // Успех
+                    socket = s
+                    output = s.outputStream
+                    reconnectAttempts = 0
+                    val name = try { device.name } catch (_: SecurityException) { "?" }
+                    _state.update {
+                        it.copy(btConnected = true, btDeviceName = name,
+                                reconnecting = false, lastError = null)
+                    }
+                    log("Подключено: $name (способ ${idx + 1})")
+                    startReading(s)
+                    return@launch
+                } catch (e: Exception) {
+                    log("Способ ${idx + 1}: ${e.javaClass.simpleName}: ${e.message}")
+                    try { s.close() } catch (_: Exception) {}
                 }
-                log("Подключено: $name")
-                startReading(s)
-            } catch (e: Exception) {
-                try { s.close() } catch (_: Exception) {}
-                log("Ошибка подключения: ${e.javaClass.simpleName}: ${e.message}")
-                _state.update { it.copy(btConnected = false, reconnecting = false) }
-                scheduleReconnect()
             }
-        }
-    }
-
-    // Три способа создать сокет: сначала стандартный безопасный,
-    // потом небезопасный, в конце обходной через рефлексию
-    private fun createSocket(device: BluetoothDevice): BluetoothSocket? {
-        try { return device.createRfcommSocketToServiceRecord(SPP_UUID) } catch (_: Exception) {}
-        try { return device.createInsecureRfcommSocketToServiceRecord(SPP_UUID) } catch (_: Exception) {}
-        return try {
-            val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-            m.invoke(device, 1) as BluetoothSocket
-        } catch (_: Exception) {
-            null
+            // Ни один способ не сработал
+            _state.update { it.copy(btConnected = false, reconnecting = false) }
+            scheduleReconnect()
         }
     }
 
