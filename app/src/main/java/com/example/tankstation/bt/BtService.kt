@@ -68,14 +68,18 @@ class BtService(private val context: Context) {
         doConnect(device)
     }
 
-    private fun makeSockets(device: BluetoothDevice): List<BluetoothSocket> {
-        val list = mutableListOf<BluetoothSocket>()
-        try { list.add(device.createRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
-        try { list.add(device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
-        try {
-            val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-            list.add(m.invoke(device, 1) as BluetoothSocket)
-        } catch (_: Exception) {}
+    // Методика Serial Bluetooth Terminal: insecure SPP первым,
+    // затем secure, затем прямые каналы 1..3
+    private fun makeSockets(device: BluetoothDevice): List<Pair<String, BluetoothSocket>> {
+        val list = mutableListOf<Pair<String, BluetoothSocket>>()
+        try { list.add("insecure SPP" to device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
+        try { list.add("secure SPP" to device.createRfcommSocketToServiceRecord(SPP_UUID)) } catch (_: Exception) {}
+        for (ch in 1..3) {
+            try {
+                val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+                list.add("канал $ch" to (m.invoke(device, ch) as BluetoothSocket))
+            } catch (_: Exception) {}
+        }
         return list
     }
 
@@ -95,7 +99,6 @@ class BtService(private val context: Context) {
         try { a.cancelDiscovery() } catch (_: Exception) {}
 
         scope.launch {
-            // ДИАГНОСТИКА: показываем, к какому именно устройству подключаемся
             val devName = try { device.name } catch (_: SecurityException) { "?" }
             val devAddr = try { device.address } catch (_: SecurityException) { "?" }
             val bond = try { device.bondState } catch (_: SecurityException) { -1 }
@@ -106,15 +109,19 @@ class BtService(private val context: Context) {
             }
             log("Подключаюсь к: $devName [$devAddr] ($bondStr)")
 
-            // Берём свежий объект устройства по MAC — на всякий случай
-            val fresh = try { a.getRemoteDevice(devAddr) } catch (_: Exception) { device }
+            // Обновляем SDP-запись модуля — лечит устаревший кэш сервисов
+            try {
+                device.fetchUuidsWithSdp()
+                delay(500)
+            } catch (_: Exception) {}
 
-            val sockets = makeSockets(fresh)
+            val sockets = makeSockets(device)
             if (sockets.isEmpty()) {
                 _state.update { it.copy(lastError = "Не удалось создать сокет BT", reconnecting = false) }
                 return@launch
             }
-            for ((idx, s) in sockets.withIndex()) {
+            for ((idx, pair) in sockets.withIndex()) {
+                val (label, s) = pair
                 try {
                     s.connect()
                     socket = s
@@ -124,12 +131,14 @@ class BtService(private val context: Context) {
                         it.copy(btConnected = true, btDeviceName = devName,
                                 reconnecting = false, lastError = null)
                     }
-                    log("Подключено: $devName (способ ${idx + 1})")
+                    log("Подключено: $devName ($label)")
                     startReading(s)
                     return@launch
                 } catch (e: Exception) {
-                    log("Способ ${idx + 1}: ${e.javaClass.simpleName}: ${e.message}")
+                    log("$label: ${e.javaClass.simpleName}: ${e.message}")
                     try { s.close() } catch (_: Exception) {}
+                    // Даём модулю «перевести дух» между попытками
+                    delay(500)
                 }
             }
             _state.update { it.copy(btConnected = false, reconnecting = false) }
