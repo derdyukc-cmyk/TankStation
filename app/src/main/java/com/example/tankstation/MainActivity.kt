@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
     private val C_OK_G = 0xFF00E676.toInt()
     private val C_DIM_G = 0xFF9E9E9E.toInt()
     private val C_ACC = 0xFF00FFFF.toInt()
+    private val C_WARN = C_WARN_Y
+    private val C_OK = C_OK_G
 
     private val permLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -165,7 +167,7 @@ class MainActivity : AppCompatActivity() {
                         bt.send("MODE")   // открыть заново, позиция 0
                         delay(200)
                         repeat(i) { bt.send("MODE"); delay(120) }
-                    }
+                }
                 }
             }
             "DUT" -> {
@@ -199,6 +201,7 @@ class MainActivity : AppCompatActivity() {
         tvMrTitle.setTextColor(color)
     }
 
+    private fun setMr(i: setMrPlaceholder) {}
     private fun setMr(i: Int, text: String, color: Int) {
         tvMr[i].text = text
         tvMr[i].setTextColor(color)
@@ -356,7 +359,7 @@ class MainActivity : AppCompatActivity() {
 
             "ALARM" -> {
                 showMirror("АВАРИЯ!", C_ALARM_R)
-                setMr(0, "НЕТ ИМПУЛЬСОВ", C_FG)
+                setMr(0, "НЕТ ИМПУЛЬСов", C_FG)
                 setMr(1, "ВВЕРХ = БЫСТРО", C_OK_G)
                 setMr(2, "ВНИЗ = МЕДЛЕННО", C_OK_G)
                 setMr(3, "СТОП = ОТМЕНА", C_WARN)
@@ -473,7 +476,7 @@ class MainActivity : AppCompatActivity() {
             "$n  [${d.address}]"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Выберите модуль")
+            .setTitle("Выберите модule")
             .setItems(names) { _, which -> bt.connect(devs[which]) }
             .setNegativeButton("Закрыть", null)
             .show()
@@ -518,7 +521,7 @@ class MainActivity : AppCompatActivity() {
             f.writeText(sb.toString())
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
             val intent = Intent(Intent.ACTION_SEND)
-            intent.type = "text/csv"
+            intent.type = " text/csv"
             intent.putExtra(Intent.EXTRA_STREAM, uri)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(intent, "Экспорт CSV"))
