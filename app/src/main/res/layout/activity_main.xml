@@ -46,9 +46,6 @@
                 <TextView android:id="@+id/tvCur"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="Тек. доза: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
-                <TextView android:id="@+id/tvDose"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Посл. доза: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
                 <TextView android:id="@+id/tvTotal"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="Сумма: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
@@ -73,33 +70,33 @@
             android:layout_marginTop="4dp"
             android:text="V = —" android:textColor="#00FFFF"
             android:textSize="22sp" android:textStyle="bold"/>
-<!-- ===== Зеркало меню/калибровки ===== -->
-<LinearLayout android:id="@+id/llMirror"
-    android:orientation="vertical"
-    android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:layout_marginTop="6dp" android:background="#101014" android:padding="6dp"
-    android:visibility="gone">
-    <TextView android:id="@+id/tvMrTitle"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textColor="#00FFFF" android:textSize="16sp" android:textStyle="bold"/>
-    <TextView android:id="@+id/tvMr0"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
-    <TextView android:id="@+id/tvMr1"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
-    <TextView android:id="@+id/tvMr2"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
-    <TextView android:id="@+id/tvMr3"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
-    <TextView android:id="@+id/tvMr4"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
-</LinearLayout>
 
-        
+        <!-- ===== Зеркало меню/калибровки ===== -->
+        <LinearLayout android:id="@+id/llMirror"
+            android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:background="#101014" android:padding="6dp"
+            android:visibility="gone">
+            <TextView android:id="@+id/tvMrTitle"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="#00FFFF" android:textSize="16sp" android:textStyle="bold"/>
+            <TextView android:id="@+id/tvMr0"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+            <TextView android:id="@+id/tvMr1"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+            <TextView android:id="@+id/tvMr2"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+            <TextView android:id="@+id/tvMr3"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+            <TextView android:id="@+id/tvMr4"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+        </LinearLayout>
+
         <!-- ===== Пульт ===== -->
         <LinearLayout android:orientation="horizontal"
             android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -146,28 +143,6 @@
                 android:textStyle="bold" android:textSize="20sp" android:text="СТАРТ"/>
         </LinearLayout>
 
-        <!-- Доза и пауза -->
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp">
-            <EditText android:id="@+id/etDose" android:layout_width="0dp"
-                android:layout_weight="1" android:layout_height="wrap_content"
-                android:inputType="numberDecimal" android:hint="Доза, л"
-                android:textColor="#FFFFFF" android:textColorHint="#9E9E9E"/>
-            <Button android:id="@+id/btnSetDose" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Задать"/>
-        </LinearLayout>
-
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
-            <EditText android:id="@+id/etPause" android:layout_width="0dp"
-                android:layout_weight="1" android:layout_height="wrap_content"
-                android:inputType="numberDecimal" android:hint="Пауза, с"
-                android:textColor="#FFFFFF" android:textColorHint="#9E9E9E"/>
-            <Button android:id="@+id/btnSetPause" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Задать"/>
-        </LinearLayout>
-
         <!-- Служебные -->
         <Button android:id="@+id/btnSendTable" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Выгрузить таблицу (BT)"/>
@@ -183,6 +158,15 @@
             android:visibility="gone"
             android:background="#101014" android:padding="6dp"
             android:fontFamily="monospace" android:textColor="#9E9E9E" android:textSize="11sp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
+            android:text="График тарировки"/>
+
+        <com.example.tankstation.GraphView
+            android:id="@+id/graphView"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"/>
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
