@@ -201,7 +201,7 @@ class MainActivity : AppCompatActivity() {
         tvMrTitle.setTextColor(color)
     }
 
-    private fun setMr(i: setMrPlaceholder) {}
+   
     private fun setMr(i: Int, text: String, color: Int) {
         tvMr[i].text = text
         tvMr[i].setTextColor(color)
