@@ -55,10 +55,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnConnect: Button
     private lateinit var graph: GraphView
 
-    // Зеркало меню/калибровки
+    // Зеркало меню/калибровки — 6 строк (добавлена «Калибровка счётчика»)
     private lateinit var llMirror: LinearLayout
     private lateinit var tvMrTitle: TextView
-    private val tvMr = ArrayList<TextView>(5)
+    private val tvMr = ArrayList<TextView>(6)
 
     // Состояние зеркальных экранов для тапов
     private var menuPosCur = -1
@@ -104,9 +104,10 @@ class MainActivity : AppCompatActivity() {
         tvMr.add(findViewById(R.id.tvMr2))
         tvMr.add(findViewById(R.id.tvMr3))
         tvMr.add(findViewById(R.id.tvMr4))
+        tvMr.add(findViewById(R.id.tvMr5))
 
         // Тап по строке зеркала = выбор пункта (на всех экранах)
-        for (i in 0 until 5) {
+        for (i in 0 until 6) {
             tvMr[i].setOnClickListener { onRowTap(i) }
         }
 
@@ -230,12 +231,13 @@ class MainActivity : AppCompatActivity() {
                     "Пауза:   $pause с",
                     "Откачка: $purgeName",
                     "ДУТ:     $dutName",
-                    "Калибровка ДУТ >"
+                    "Калибровка ДУТ >",
+                    "Калибровка счёт. >"
                 )
                 for (i in items.indices) {
                     val sel = (i == pos)
                     setMr(i, (if (sel) "> " else "  ") + items[i],
-                          if (sel) C_WARN_Y else C_FG)
+                          if (sel) C_WARN else C_FG)
                 }
             }
 
@@ -256,15 +258,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 showMirror(title, C_ACC)
                 setMr(0, (if (field == 0) "> " else "  ") + "Объём: $refVol л",
-                      if (field == 0) C_WARN_Y else C_FG)
+                      if (field == 0) C_WARN else C_FG)
                 setMr(1, (if (field == 1) "> " else "  ") + "Имп/л: $pp",
-                      if (field == 1) C_WARN_Y else C_FG)
+                      if (field == 1) C_WARN else C_FG)
                 setMr(2, (if (field == 2) "> " else "  ") + "Пауза: $pauseSec с",
-                      if (field == 2) C_WARN_Y else C_FG)
-                if (calPause) setMr(3, "Авария через: $leftS с", C_WARN_Y)
+                      if (field == 2) C_WARN else C_FG)
+                if (calPause) setMr(3, "Авария через: $leftS с", C_WARN)
                 else setMr(3, "Имп: $imp", C_DIM_G)
                 setMr(4, if (calPause) "СТАРТ-продолжить СТОП-конец"
                          else "СТАРТ-пролив  МОДА-далее", C_DIM_G)
+                setMr(5, "", C_FG)
             }
 
             "DUT" -> {
@@ -301,37 +304,37 @@ class MainActivity : AppCompatActivity() {
                         }
                         setMr(0, status, C_ALARM_R)
                         setMr(1, (if (pos == 0) "> " else "  ") + "ID: $editId  (ДУТ=$addr)",
-                              if (pos == 0) C_WARN_Y else C_FG)
+                              if (pos == 0) C_WARN else C_FG)
                         setMr(2, (if (pos == 1) "> " else "  ") + "Уср: $preset$avgTxt",
-                              if (pos == 1) C_WARN_Y else C_FG)
+                              if (pos == 1) C_WARN else C_FG)
                         setMr(3, (if (pos == 2) "> " else "  ") + "Калибр. с топливом",
-                              if (pos == 2) C_WARN_Y else C_FG)
+                              if (pos == 2) C_WARN else C_FG)
                         setMr(4, (if (pos == 3) "> " else "  ") + "Калибр. без топлива",
-                              if (pos == 3) C_WARN_Y else C_FG)
+                              if (pos == 3) C_WARN else C_FG)
                     }
                     1 -> {
                         showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
-                        setMr(0, "НАПОЛНИТЕ ДАТЧИК", C_WARN_Y)
+                        setMr(0, "НАПОЛНИТЕ ДАТЧИК", C_WARN)
                         setMr(1, if (fresh) "F = $freq Гц" else "F = ждём...",
-                              if (fresh) C_OK_G else C_ALARM_R)
+                              if (fresh) C_OK else C_ALARM_R)
                         setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     2 -> {
                         showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
-                        setMr(0, "ОПУСТОШИТЕ ДАТЧИК", C_WARN_Y)
+                        setMr(0, "ОПУСТОШИТЕ ДАТЧИК", C_WARN)
                         setMr(1, if (fresh) "F = $freq Гц" else "F = ждём...",
-                              if (fresh) C_OK_G else C_ALARM_R)
+                              if (fresh) C_OK else C_ALARM_R)
                         setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     4 -> {
                         showMirror("КАЛИБРОВКА БЕЗ ТОПЛИВА", C_ACC)
-                        setMr(0, "Датчик пуст?", C_WARN_Y)
+                        setMr(0, "Датчик пуст?", C_WARN)
                         setMr(1, if (fresh) "F0 = $freq Гц" else "F0 = ждём...",
-                              if (fresh) C_OK_G else C_ALARM_R)
+                              if (fresh) C_OK else C_ALARM_R)
                         setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
@@ -340,14 +343,15 @@ class MainActivity : AppCompatActivity() {
                         showMirror("КАЛИБРОВКА ДУТ", C_ACC)
                         val ok = (result == 0)
                         setMr(0, if (ok) "F_min ЗАПИСАН" else "F_min ОШИБКА",
-                              if (ok) C_OK_G else C_ALARM_R)
+                              if (ok) C_OK else C_ALARM_R)
                         setMr(1, if (ok) "F_max ЗАПИСАН" else "F_max ОШИБКА",
-                              if (ok) C_OK_G else C_ALARM_R)
+                              if (ok) C_OK else C_ALARM_R)
                         setMr(2, "СТАРТ-повтор СТОП-выход", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                 }
+                setMr(5, "", C_FG)
             }
 
             "ALARM" -> {
@@ -355,8 +359,9 @@ class MainActivity : AppCompatActivity() {
                 setMr(0, "НЕТ ИМПУЛЬСОВ", C_FG)
                 setMr(1, "ВВЕРХ = БЫСТРО", C_OK_G)
                 setMr(2, "ВНИЗ = МЕДЛЕННО", C_OK_G)
-                setMr(3, "СТОП = ОТМЕНА", C_WARN_Y)
+                setMr(3, "СТОП = ОТМЕНА", C_WARN)
                 setMr(4, "", C_FG)
+                setMr(5, "", C_FG)
             }
 
             else -> llMirror.visibility = View.GONE
