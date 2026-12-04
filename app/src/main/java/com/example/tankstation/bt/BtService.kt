@@ -54,6 +54,7 @@ class BtService(private val context: Context) {
 
     private val _state = MutableStateFlow(UiState())
         val rawStatus = MutableStateFlow("")
+        if (line.startsWith("ST,")) rawStatus.value = line
 
     val state: StateFlow<UiState> = _state
 
