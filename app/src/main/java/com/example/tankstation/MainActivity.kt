@@ -2,13 +2,16 @@ package com.example.tankstation
 
 import android.Manifest
 import android.bluetooth.BluetoothDevice
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -19,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.example.tankstation.bt.BtService
 import com.example.tankstation.model.TableData
+import com.example.tankstation.model.TableRow
 import com.example.tankstation.model.UiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +44,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvError: TextView
     private lateinit var tvState: TextView
     private lateinit var tvCur: TextView
-    private lateinit var tvDose: TextView
     private lateinit var tvTotal: TextView
     private lateinit var tvVol: TextView
     private lateinit var tvD1: TextView
@@ -50,8 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTable2: TextView
     private lateinit var tvLog: TextView
     private lateinit var btnConnect: Button
-    private lateinit var etDose: EditText
-    private lateinit var etPause: EditText
+    private lateinit var graph: GraphView
 
     // Зеркало меню/калибровки
     private lateinit var llMirror: LinearLayout
@@ -82,7 +84,6 @@ class MainActivity : AppCompatActivity() {
         tvError = findViewById(R.id.tvError)
         tvState = findViewById(R.id.tvState)
         tvCur = findViewById(R.id.tvCur)
-        tvDose = findViewById(R.id.tvDose)
         tvTotal = findViewById(R.id.tvTotal)
         tvVol = findViewById(R.id.tvVol)
         tvD1 = findViewById(R.id.tvD1)
@@ -92,8 +93,7 @@ class MainActivity : AppCompatActivity() {
         tvTable2 = findViewById(R.id.tvTable2)
         tvLog = findViewById(R.id.tvLog)
         btnConnect = findViewById(R.id.btnConnect)
-        etDose = findViewById(R.id.etDose)
-        etPause = findViewById(R.id.etPause)
+        graph = findViewById(R.id.graphView)
 
         llMirror = findViewById(R.id.llMirror)
         tvMrTitle = findViewById(R.id.tvMrTitle)
@@ -125,18 +125,6 @@ class MainActivity : AppCompatActivity() {
             tvLog.visibility =
                 if (tvLog.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
-        findViewById<Button>(R.id.btnSetDose).setOnClickListener {
-            val v = etDose.text.toString().replace(',', '.').toDoubleOrNull()
-            if (v != null && v >= 0.5 && v <= 1000.0) {
-                bt.send(String.format(Locale.US, "DOSE:%.2f", v))
-            } else Toast.makeText(this, "Доза: от 0.5 до 1000 л", Toast.LENGTH_SHORT).show()
-        }
-        findViewById<Button>(R.id.btnSetPause).setOnClickListener {
-            val v = etPause.text.toString().replace(',', '.').toDoubleOrNull()
-            if (v != null && v >= 0.0 && v <= 3600.0) {
-                bt.send(String.format(Locale.US, "PAUSE:%.1f", v))
-            } else Toast.makeText(this, "Пауза: от 0 до 3600 с", Toast.LENGTH_SHORT).show()
-        }
         findViewById<Button>(R.id.btnExportCsv).setOnClickListener { exportCsv() }
 
         uiScope.launch {
@@ -166,14 +154,11 @@ class MainActivity : AppCompatActivity() {
         if (i == p) { bt.send("START"); return }   // тап по выделенному = подтвердить
         uiScope.launch {
             if (i > p) {
-                // Едем вниз: MODE нужное число раз
                 repeat(i - p) {
                     bt.send("MODE")
                     delay(120)
                 }
             } else {
-                // Едем вверх: MODE через конец закрывает меню, поэтому
-                // закрываем, открываем заново (позиция 0) и едем до пункта
                 bt.send("MODE")   // закрыть меню
                 delay(200)
                 bt.send("MODE")   // открыть меню, позиция 0
@@ -368,6 +353,10 @@ class MainActivity : AppCompatActivity() {
         renderTable(st.table1, tvTable1)
         renderTable(st.table2, tvTable2)
 
+        graph.data1 = st.table1.rows
+        graph.data2 = st.table2.rows
+        graph.invalidate()
+
         tvLog.text = if (st.log.isEmpty()) "" else st.log.joinToString("\n")
     }
 
@@ -375,7 +364,7 @@ class MainActivity : AppCompatActivity() {
         if (!line.startsWith("ST,")) return
         val parts = line.split(",")
         val mode = parts.getOrNull(1) ?: "IDLE"
-        var cur = "0.00"; var dose = "0.00"; var total = "0.00"
+        var cur = "0.00"; var total = "0.00"
         var d1 = "—"; var d2 = "—"; var v = "—"; var tbl = "0"
         for (i in 2 until parts.size) {
             val p = parts[i]
@@ -385,7 +374,6 @@ class MainActivity : AppCompatActivity() {
             val vv = p.substring(eq + 1).trim()
             when (k) {
                 "cur" -> cur = vv
-                "dose" -> dose = vv
                 "total" -> total = vv
                 "D1" -> d1 = if (vv == "65535") "—" else vv
                 "D2" -> d2 = if (vv == "65535") "—" else vv
@@ -396,7 +384,6 @@ class MainActivity : AppCompatActivity() {
         tvState.text = "Режим: ${statusName(mode)}"
         tvState.setTextColor(statusColor(mode))
         tvCur.text = "Тек. доза: $cur л"
-        tvDose.text = "Посл. доза: $dose л"
         tvTotal.text = "Сумма: $total л"
         tvVol.text = "V = $v л"
         tvD1.text = "ДУТ1: $d1"
@@ -508,5 +495,84 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Ошибка экспорта: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+    }
+}
+
+// ================== График тарировки ==================
+class GraphView(context: Context) : View(context) {
+
+    private val pGrid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF2A2A30.toInt(); strokeWidth = 1f; style = Paint.Style.STROKE
+    }
+    private val pText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF9E9E9E.toInt(); textSize = 24f
+    }
+    private val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF00FFFF.toInt(); strokeWidth = 3f; style = Paint.Style.STROKE
+    }
+    private val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFEB3B.toInt(); strokeWidth = 3f; style = Paint.Style.STROKE
+    }
+    private val pDot1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF00FFFF.toInt() }
+    private val pDot2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFEB3B.toInt() }
+
+    var data1: List<TableRow> = emptyList()
+    var data2: List<TableRow> = emptyList()
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        canvas.drawColor(0xFF101014.toInt())
+
+        val padL = 56f; val padB = 26f; val padT = 12f; val padR = 12f
+        val cw = w - padL - padR
+        val ch = h - padT - padB
+        if (cw <= 10 || ch <= 10) return
+
+        var maxRaw = 100f
+        var maxLit = 1f
+        for (r in data1) {
+            if (r.raw > maxRaw) maxRaw = r.raw.toFloat()
+            if (r.liters > maxLit) maxLit = r.liters
+        }
+        for (r in data2) {
+            if (r.raw > maxRaw) maxRaw = r.raw.toFloat()
+            if (r.liters > maxLit) maxLit = r.liters
+        }
+        maxRaw *= 1.1f
+        maxLit *= 1.1f
+        if (maxRaw <= 0f) maxRaw = 100f
+        if (maxLit <= 0f) maxLit = 1f
+
+        fun fx(v: Int): Float = padL + v / maxRaw * cw
+        fun fy(v: Float): Float = padT + (1f - v / maxLit) * ch
+
+        for (i in 0..4) {
+            val ly = padT + ch * i / 4f
+            canvas.drawLine(padL, ly, w - padR, ly, pGrid)
+            val lbl = String.format(Locale.US, "%.1f", maxLit * (4 - i) / 4f)
+            canvas.drawText(lbl, 4f, ly + 9f, pText)
+        }
+        canvas.drawText("0", padL - 4f, h - 6f, pText)
+        canvas.drawText(String.format(Locale.US, "%.0f", maxRaw), w - padR - 32f, h - 6f, pText)
+
+        fun drawSeries(rows: List<TableRow>, line: Paint, dot: Paint) {
+            if (rows.isEmpty()) return
+            val sorted = rows.sortedBy { it.raw }
+            if (sorted.size > 1) {
+                val path = Path()
+                path.moveTo(fx(sorted[0].raw), fy(sorted[0].liters))
+                for (i in 1 until sorted.size) {
+                    path.lineTo(fx(sorted[i].raw), fy(sorted[i].liters))
+                }
+                canvas.drawPath(path, line)
+            }
+            for (r in sorted) {
+                canvas.drawCircle(fx(r.raw), fy(r.liters), 4.5f, dot)
+            }
+        }
+        drawSeries(data1, p1, pDot1)   // ДУТ1 — голубой
+        drawSeries(data2, p2, pDot2)   // ДУТ2 — жёлтый
     }
 }
