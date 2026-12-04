@@ -60,8 +60,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvMrTitle: TextView
     private val tvMr = ArrayList<TextView>(5)
 
-    // Состояние зеркального меню для тапов
+    // Состояние зеркальных экранов для тапов
     private var menuPosCur = -1
+    private var dutPosCur = -1
+    private var calFieldCur = -1
     private var lastScr = ""
 
     private val C_FG = 0xFFFFFFFF.toInt()
@@ -103,9 +105,9 @@ class MainActivity : AppCompatActivity() {
         tvMr.add(findViewById(R.id.tvMr3))
         tvMr.add(findViewById(R.id.tvMr4))
 
-        // Тап по строке зеркального меню = выбор пункта
+        // Тап по строке зеркала = выбор пункта (на всех экранах)
         for (i in 0 until 5) {
-            tvMr[i].setOnClickListener { onMenuRowTap(i) }
+            tvMr[i].setOnClickListener { onRowTap(i) }
         }
 
         requestPerms()
@@ -144,28 +146,45 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    // ---------- Тап по пункту зеркального меню ----------
+    // ---------- Тап по строке зеркала ----------
 
-    private fun onMenuRowTap(i: Int) {
-        if (lastScr != "MENU") return
+    private fun onRowTap(i: Int) {
         if (!bt.state.value.btConnected) return
-        val p = menuPosCur
-        if (p < 0) return
-        if (i == p) { bt.send("START"); return }   // тап по выделенному = подтвердить
-        uiScope.launch {
-            if (i > p) {
-                repeat(i - p) {
-                    bt.send("MODE")
-                    delay(120)
+        when (lastScr) {
+            "MENU" -> {
+                val p = menuPosCur
+                if (p < 0) return
+                if (i == p) { bt.send("START"); return }
+                uiScope.launch {
+                    if (i > p) {
+                        repeat(i - p) { bt.send("MODE"); delay(120) }
+                    } else {
+                        bt.send("MODE")   // закрыть меню
+                        delay(200)
+                        bt.send("MODE")   // открыть заново, позиция 0
+                        delay(200)
+                        repeat(i) { bt.send("MODE"); delay(120) }
+                    }
                 }
-            } else {
-                bt.send("MODE")   // закрыть меню
-                delay(200)
-                bt.send("MODE")   // открыть меню, позиция 0
-                delay(200)
-                repeat(i) {
-                    bt.send("MODE")
-                    delay(120)
+            }
+            "DUT" -> {
+                if (i == 0) return            // строка 0 — статус, не выбирается
+                val target = i - 1            // строки 1..4 = позиции 0..3
+                val p = dutPosCur
+                if (p < 0) return
+                if (target == p) { bt.send("START"); return }
+                uiScope.launch {
+                    repeat((target - p + 4) % 4) { bt.send("MODE"); delay(120) }
+                }
+            }
+            "CAL" -> {
+                if (i < 1 || i > 3) return    // строки 1..3 = поля 0..2
+                val target = i - 1
+                val p = calFieldCur
+                if (p < 0) return
+                if (target == p) { bt.send("START"); return }
+                uiScope.launch {
+                    repeat((target - p + 3) % 3) { bt.send("MODE"); delay(120) }
                 }
             }
         }
@@ -191,11 +210,14 @@ class MainActivity : AppCompatActivity() {
         val p = line.split(",")
         lastScr = p.getOrNull(1) ?: "MAIN"
         when (lastScr) {
-            "MAIN" -> { llMirror.visibility = View.GONE }
+            "MAIN" -> {
+                llMirror.visibility = View.GONE
+                menuPosCur = -1; dutPosCur = -1; calFieldCur = -1
+            }
 
             "MENU" -> {
                 val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
-                menuPosCur = pos
+                menuPosCur = pos; dutPosCur = -1; calFieldCur = -1
                 val dose = p.getOrNull(3) ?: "10.0"
                 val pause = p.getOrNull(4) ?: "10.0"
                 val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
@@ -219,6 +241,7 @@ class MainActivity : AppCompatActivity() {
 
             "CAL" -> {
                 val field = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                calFieldCur = field; menuPosCur = -1; dutPosCur = -1
                 val pouring = (p.getOrNull(3) ?: "0") == "1"
                 val calPause = (p.getOrNull(4) ?: "0") == "1"
                 val refVol = p.getOrNull(5) ?: "1.0"
@@ -247,6 +270,8 @@ class MainActivity : AppCompatActivity() {
             "DUT" -> {
                 val st = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
                 val pos = (p.getOrNull(3) ?: "0").toIntOrNull() ?: 0
+                dutPosCur = if (st == 0) pos else -1
+                menuPosCur = -1; calFieldCur = -1
                 val editId = (p.getOrNull(4) ?: "1").toIntOrNull() ?: 1
                 val addr = (p.getOrNull(5) ?: "1").toIntOrNull() ?: 1
                 val scode = (p.getOrNull(6) ?: "3").toIntOrNull() ?: 3
