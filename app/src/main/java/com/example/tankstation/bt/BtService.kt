@@ -3,7 +3,12 @@ package com.example.tankstation.bt
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.*
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
@@ -27,6 +32,8 @@ class BtService(private val context: Context) {
         private val NUS_RX: UUID = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
         private const val MAX_RECONNECT_RETRIES = 2
         private const val RECONNECT_DELAY_MS = 10000L
+        private const val SCAN_ACTIVE_MS = 6000L     // слушаем эфир 6 секунд
+        private const val SCAN_REST_MS = 12000L      // отдыхаем 12 секунд
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -40,6 +47,9 @@ class BtService(private val context: Context) {
     private var manualDisconnect = false
     private var connGen = 0
 
+    // Кэш найденных сканом BLE-модулей (адрес -> устройство)
+    private val scanned = LinkedHashMap<String, BluetoothDevice>()
+
     private val acc = StringBuilder()
 
     private val _state = MutableStateFlow(UiState())
@@ -48,6 +58,10 @@ class BtService(private val context: Context) {
     private var t1 = TableData(title = "DUT1")
     private var t2 = TableData(title = "DUT2")
     private var collecting = 0
+
+    init {
+        startScanLoop()
+    }
 
     fun hasPermission(): Boolean {
         val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
@@ -58,15 +72,78 @@ class BtService(private val context: Context) {
                 PackageManager.PERMISSION_GRANTED
     }
 
+    private fun hasScanPermission(): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            Manifest.permission.BLUETOOTH_SCAN
+        else
+            Manifest.permission.ACCESS_FINE_LOCATION
+        return ContextCompat.checkSelfPermission(context, perm) ==
+                PackageManager.PERMISSION_GRANTED
+    }
+
     private fun adapter(): BluetoothAdapter? =
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
+    // Похоже ли имя на серийный BLE-модуль (отсеиваем наушники, часы и прочий мусор)
+    private fun isModuleLike(name: String): Boolean {
+        val n = name.lowercase()
+        return n.startsWith("hc") || n.startsWith("bt") || n.startsWith("ml") ||
+                n.startsWith("jd") || n.startsWith("at-") || n.startsWith("hm") ||
+                n.startsWith("spp") || n.startsWith("ble") || n.contains("05") ||
+                n.contains("05")
+    }
+
+    // ---------- Фоновый BLE-скан ----------
+
+    private fun startScanLoop() {
+        scope.launch {
+            while (isActive) {
+                if (_state.value.btConnected) { delay(5000); continue }
+                if (manualDisconnect) { delay(5000); continue }
+                scanOnce()
+                delay(SCAN_REST_MS)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun scanOnce() {
+        val a = adapter() ?: return
+        if (!a.isEnabled) return
+        if (!hasPermission() || !hasScanPermission()) return
+        val scanner = try { a.bluetoothLeScanner } catch (_: Exception) { null } ?: return
+
+        val cb = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val d = result.device ?: return
+                val name = try { d.name } catch (_: SecurityException) { null }
+                if (name != null && isModuleLike(name)) {
+                    val isNew = synchronized(scanned) { scanned.put(d.address, d) == null }
+                    if (isNew) log("Скан: найден $name [${d.address}]")
+                }
+            }
+        }
+        try {
+            scanner.startScan(cb)
+            delay(SCAN_ACTIVE_MS)
+        } catch (_: Exception) {
+        } finally {
+            try { scanner.stopScan(cb) } catch (_: Exception) {}
+        }
+    }
+
+    // Список для выбора: сопряжённые + найденные сканом, без дублей по адресу
     @SuppressLint("MissingPermission")
     fun pairedDevices(): List<BluetoothDevice> {
         if (!hasPermission()) return emptyList()
         val a = adapter() ?: return emptyList()
         if (!a.isEnabled) return emptyList()
-        return a.bondedDevices?.toList() ?: emptyList()
+        val out = LinkedHashMap<String, BluetoothDevice>()
+        (a.bondedDevices?.toList() ?: emptyList()).forEach { out[it.address] = it }
+        synchronized(scanned) {
+            scanned.forEach { (addr, d) -> if (!out.containsKey(addr)) out[addr] = d }
+        }
+        return out.values.toList()
     }
 
     fun connect(device: BluetoothDevice) {
@@ -100,7 +177,6 @@ class BtService(private val context: Context) {
         if (type == BluetoothDevice.DEVICE_TYPE_CLASSIC) {
             connectClassic(device, gen, devName, devAddr)
         } else {
-            // LE или DUAL — пробуем BLE (наш случай), классика как запасной путь
             connectLe(device, gen, devName, devAddr)
         }
     }
@@ -143,7 +219,7 @@ class BtService(private val context: Context) {
         }
     }
 
-    // ---------- BLE-подключение (наш случай) ----------
+    // ---------- BLE-подключение ----------
 
     @SuppressLint("MissingPermission")
     private fun connectLe(device: BluetoothDevice, gen: Int, devName: String, devAddr: String) {
@@ -172,17 +248,8 @@ class BtService(private val context: Context) {
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
                 if (gen != connGen) return
                 val services = g.services
-                log("BLE: сервисов найдено ${services.size}")
                 var tx: BluetoothGattCharacteristic? = null
                 var rx: BluetoothGattCharacteristic? = null
-
-                for (s in services) {
-                    val su = s.uuid.toString()
-                    log("  сервис ${su.substring(0, 8)}")
-                    for (c in s.characteristics) {
-                        log("    хар-ка ${c.uuid.toString().substring(0, 8)} св-ва=${c.properties}")
-                    }
-                }
 
                 // 1. Nordic UART Service
                 val nus = services.firstOrNull { it.uuid == NUS_SERVICE }
@@ -192,13 +259,9 @@ class BtService(private val context: Context) {
                     log("BLE: найден Nordic UART")
                 }
 
-                // 2. HM-10-подобные (FFE0/FFF0)
+                // 2. HM-10/AT-09-подобные (FFE0) — наш случай
                 if (tx == null || rx == null) {
-                    val s = services.firstOrNull {
-                        val u = it.uuid.toString()
-                        u.startsWith("0000ffe0") || u.startsWith("0000fff0") ||
-                        u.startsWith("0000ff_e0".replace("_", ""))
-                    }
+                    val s = services.firstOrNull { it.uuid.toString().startsWith("0000ffe0") }
                     if (s != null) {
                         for (c in s.characteristics) {
                             if (rx == null && (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) rx = c
@@ -228,8 +291,7 @@ class BtService(private val context: Context) {
                     return
                 }
 
-                if (tx.writeType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT &&
-                    (tx.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
+                if ((tx.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
                     tx.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                 }
 
@@ -334,7 +396,6 @@ class BtService(private val context: Context) {
 
     fun send(cmd: String) {
         scope.launch {
-            // BLE-путь
             val g = gatt
             val tx = leTx
             if (g != null && tx != null) {
@@ -347,7 +408,6 @@ class BtService(private val context: Context) {
                 }
                 return@launch
             }
-            // Классический путь
             val out = output
             if (out == null) {
                 _state.update { it.copy(lastError = "Нет соединения") }
