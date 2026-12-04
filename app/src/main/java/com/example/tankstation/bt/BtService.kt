@@ -3,7 +3,10 @@ package com.example.tankstation.bt
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.*
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
@@ -22,7 +25,7 @@ class BtService(private val context: Context) {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val MAX_RECONNECT_RETRIES = 2
         private const val RECONNECT_DELAY_MS = 10000L
-        private const val CONNECT_ATTEMPTS = 5
+        private const val CONNECT_ROUNDS = 4
         private const val CONNECT_RETRY_DELAY_MS = 2000L
     }
 
@@ -33,7 +36,7 @@ class BtService(private val context: Context) {
     private var lastDevice: BluetoothDevice? = null
     private var reconnectAttempts = 0
     private var manualDisconnect = false
-    private var connGen = 0   // поколение сессии: гасит устаревшие задачи
+    private var connGen = 0
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
@@ -63,7 +66,7 @@ class BtService(private val context: Context) {
     }
 
     fun connect(device: BluetoothDevice) {
-        connGen++                      // все прошлые задачи отныне устарели
+        connGen++
         val gen = connGen
         manualDisconnect = false
         lastDevice = device
@@ -71,8 +74,6 @@ class BtService(private val context: Context) {
         doConnect(device, gen)
     }
 
-    // Методика Serial Bluetooth Terminal: secure RFCOMM по SPP UUID,
-    // попытки в цикле, без долбёжки фоном
     @SuppressLint("MissingPermission")
     private fun doConnect(device: BluetoothDevice, gen: Int) {
         disconnectInternal()
@@ -91,40 +92,92 @@ class BtService(private val context: Context) {
             if (gen != connGen) return@launch
             val devName = try { device.name } catch (_: SecurityException) { "?" }
             val devAddr = try { device.address } catch (_: SecurityException) { "?" }
-            log("Подключаюсь к: $devName [$devAddr]")
+            val bond = try { device.bondState } catch (_: SecurityException) { -1 }
+            val type = try { device.type } catch (_: SecurityException) { -1 }
+            val typeStr = when (type) {
+                BluetoothDevice.DEVICE_TYPE_CLASSIC -> "CLASSIC"
+                BluetoothDevice.DEVICE_TYPE_LE -> "LE"
+                BluetoothDevice.DEVICE_TYPE_DUAL -> "DUAL"
+                else -> "?"
+            }
+            log("Подключаюсь к: $devName [$devAddr] тип=$typeStr сопряжён=${bond == BluetoothDevice.BOND_BONDED}")
 
-            for (attempt in 1..CONNECT_ATTEMPTS) {
-                if (gen != connGen || manualDisconnect) return@launch
-                val s: BluetoothSocket = try {
-                    device.createRfcommSocketToServiceRecord(SPP_UUID)
-                } catch (e: Exception) {
-                    _state.update { it.copy(lastError = "Не удалось создать сокет: ${e.message}") }
-                    return@launch
+            // Разрешения: показываем фактическое состояние
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val conn = ContextCompat.checkSelfPermission(context,
+                        Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+                val scan = ContextCompat.checkSelfPermission(context,
+                        Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+                log("Разрешения: CONNECT=$conn SCAN=$scan")
+            }
+
+            // Спрашиваем у модуля список его сервисов (SDP)
+            val uuidLatch = CompletableDeferred<Unit>()
+            var sdpResult = "нет ответа"
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, i: Intent?) {
+                    val uuids = i?.getParcelableArrayExtra(BluetoothDevice.EXTRA_UUID)
+                    sdpResult = if (uuids.isNullOrEmpty()) "пусто"
+                    else uuids.joinToString { it.toString().substring(0, 8) }
+                    if (!uuidLatch.isCompleted) uuidLatch.complete(Unit)
                 }
-                try {
-                    s.connect()
-                    if (gen != connGen) {          // пока мы подключались, началась новая сессия
-                        try { s.close() } catch (_: Exception) {}
+            }
+            try {
+                context.registerReceiver(receiver, IntentFilter(BluetoothDevice.ACTION_UUID))
+                device.fetchUuidsWithSdp()
+                withTimeoutOrNull(4000) { uuidLatch.await() }
+            } catch (e: Exception) {
+                sdpResult = "ошибка: ${e.javaClass.simpleName}"
+            } finally {
+                try { context.unregisterReceiver(receiver) } catch (_: Exception) {}
+            }
+            log("Сервисы модуля (SDP): $sdpResult")
+
+            if (gen != connGen) return@launch
+
+            // Раунды: в каждом раунде secure -> insecure -> канал 1
+            var lastError = ""
+            outer@ for (round in 1..CONNECT_ROUNDS) {
+                for (method in 1..3) {
+                    if (gen != connGen || manualDisconnect) return@launch
+                    val s: BluetoothSocket? = try {
+                        when (method) {
+                            1 -> device.createRfcommSocketToServiceRecord(SPP_UUID)
+                            2 -> device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
+                            else -> {
+                                val m = device.javaClass.getMethod(
+                                    "createRfcommSocket", Int::class.javaPrimitiveType)
+                                m.invoke(device, 1) as BluetoothSocket
+                            }
+                        }
+                    } catch (_: Exception) { null }
+                    if (s == null) continue
+                    try {
+                        s.connect()
+                        if (gen != connGen) {
+                            try { s.close() } catch (_: Exception) {}
+                            return@launch
+                        }
+                        socket = s
+                        output = s.outputStream
+                        reconnectAttempts = 0
+                        _state.update {
+                            it.copy(btConnected = true, btDeviceName = devName,
+                                    reconnecting = false, lastError = null)
+                        }
+                        log("Подключено (раунд $round, способ $method)")
+                        startReading(s, gen)
                         return@launch
+                    } catch (e: Exception) {
+                        lastError = "${e.javaClass.simpleName}: ${e.message}"
+                        log("Раунд $round сп. $method: $lastError")
+                        try { s.close() } catch (_: Exception) {}
+                        delay(CONNECT_RETRY_DELAY_MS)
                     }
-                    socket = s
-                    output = s.outputStream
-                    reconnectAttempts = 0
-                    _state.update {
-                        it.copy(btConnected = true, btDeviceName = devName,
-                                reconnecting = false, lastError = null)
-                    }
-                    log("Подключено: $devName (попытка $attempt)")
-                    startReading(s, gen)
-                    return@launch
-                } catch (e: Exception) {
-                    log("Попытка $attempt/$CONNECT_ATTEMPTS: ${e.javaClass.simpleName}: ${e.message}")
-                    try { s.close() } catch (_: Exception) {}
-                    delay(CONNECT_RETRY_DELAY_MS)
                 }
             }
             if (gen != connGen) return@launch
-            log("Все попытки не удались")
+            log("Не подключилось. SDP был: $sdpResult")
             _state.update {
                 it.copy(btConnected = false, reconnecting = false,
                         lastError = "Не подключилось (см. Лог)")
@@ -179,7 +232,6 @@ class BtService(private val context: Context) {
                     }
                 }
             } catch (_: Exception) {
-                // разрыв
             } finally {
                 if (!manualDisconnect && gen == connGen) {
                     _state.update { it.copy(btConnected = false) }
