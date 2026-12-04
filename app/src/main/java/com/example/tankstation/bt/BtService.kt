@@ -53,6 +53,8 @@ class BtService(private val context: Context) {
     private val acc = StringBuilder()
 
     private val _state = MutableStateFlow(UiState())
+        val rawStatus = MutableStateFlow("")
+
     val state: StateFlow<UiState> = _state
 
     private var t1 = TableData(title = "DUT1")
@@ -362,6 +364,7 @@ class BtService(private val context: Context) {
 
     private fun handleLine(line: String) {
         if (line.isEmpty()) return
+        if (line.startsWith("ST,")) rawStatus.value = line
 
         if (Protocol.isTableStart(line)) {
             if (line.contains("DUT1")) { t1 = TableData(title = "DUT1"); collecting = 1 }
