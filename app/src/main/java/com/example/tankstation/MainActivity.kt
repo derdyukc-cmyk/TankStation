@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -56,6 +57,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var llMirror: LinearLayout
     private lateinit var tvMrTitle: TextView
     private val tvMr = ArrayList<TextView>(5)
+
+    // Состояние зеркального меню для тапов
+    private var menuPosCur = -1
+    private var lastScr = ""
 
     private val C_FG = 0xFFFFFFFF.toInt()
     private val C_WARN_Y = 0xFFFFD600.toInt()
@@ -97,6 +102,11 @@ class MainActivity : AppCompatActivity() {
         tvMr.add(findViewById(R.id.tvMr2))
         tvMr.add(findViewById(R.id.tvMr3))
         tvMr.add(findViewById(R.id.tvMr4))
+
+        // Тап по строке зеркального меню = выбор пункта
+        for (i in 0 until 5) {
+            tvMr[i].setOnClickListener { onMenuRowTap(i) }
+        }
 
         requestPerms()
 
@@ -146,6 +156,36 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    // ---------- Тап по пункту зеркального меню ----------
+
+    private fun onMenuRowTap(i: Int) {
+        if (lastScr != "MENU") return
+        if (!bt.state.value.btConnected) return
+        val p = menuPosCur
+        if (p < 0) return
+        if (i == p) { bt.send("START"); return }   // тап по выделенному = подтвердить
+        uiScope.launch {
+            if (i > p) {
+                // Едем вниз: MODE нужное число раз
+                repeat(i - p) {
+                    bt.send("MODE")
+                    delay(120)
+                }
+            } else {
+                // Едем вверх: MODE через конец закрывает меню, поэтому
+                // закрываем, открываем заново (позиция 0) и едем до пункта
+                bt.send("MODE")   // закрыть меню
+                delay(200)
+                bt.send("MODE")   // открыть меню, позиция 0
+                delay(200)
+                repeat(i) {
+                    bt.send("MODE")
+                    delay(120)
+                }
+            }
+        }
+    }
+
     // ---------- Зеркало экрана станции ----------
 
     private fun showMirror(title: String, color: Int) {
@@ -164,11 +204,13 @@ class MainActivity : AppCompatActivity() {
     private fun renderScreen(line: String) {
         if (!line.startsWith("SC,")) return
         val p = line.split(",")
-        when (p.getOrNull(1)) {
+        lastScr = p.getOrNull(1) ?: "MAIN"
+        when (lastScr) {
             "MAIN" -> { llMirror.visibility = View.GONE }
 
             "MENU" -> {
                 val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                menuPosCur = pos
                 val dose = p.getOrNull(3) ?: "10.0"
                 val pause = p.getOrNull(4) ?: "10.0"
                 val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
