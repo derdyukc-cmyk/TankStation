@@ -499,7 +499,10 @@ class MainActivity : AppCompatActivity() {
 }
 
 // ================== График тарировки ==================
-class GraphView(context: Context) : View(context) {
+class GraphView @JvmOverloads constructor(
+    context: Context,
+    attrs: android.util.AttributeSet? = null
+) : View(context, attrs) {
 
     private val pGrid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF2A2A30.toInt(); strokeWidth = 1f; style = Paint.Style.STROKE
