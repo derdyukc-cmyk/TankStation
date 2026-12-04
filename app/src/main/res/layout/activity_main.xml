@@ -71,7 +71,7 @@
             android:text="V = —" android:textColor="#00FFFF"
             android:textSize="22sp" android:textStyle="bold"/>
 
-        <!-- ===== Зеркало меню/калибровки ===== -->
+        <!-- ===== Зеркало меню/калибровки (6 строк) ===== -->
         <LinearLayout android:id="@+id/llMirror"
             android:orientation="vertical"
             android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -93,6 +93,9 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
             <TextView android:id="@+id/tvMr4"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+            <TextView android:id="@+id/tvMr5"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
         </LinearLayout>
@@ -161,15 +164,6 @@
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
-            android:text="График тарировки"/>
-
-        <com.example.tankstation.GraphView
-            android:id="@+id/graphView"
-            android:layout_width="match_parent"
-            android:layout_height="220dp"/>
-
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
             android:text="Таблицы тарировки"/>
 
         <ScrollView android:id="@+id/scrollTable"
@@ -185,6 +179,15 @@
                     android:fontFamily="monospace" android:textColor="#FFEB3B" android:textSize="12sp"/>
             </LinearLayout>
         </ScrollView>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
+            android:text="График тарировки"/>
+
+        <com.example.tankstation.GraphView
+            android:id="@+id/graphView"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"/>
 
     </LinearLayout>
 </ScrollView>
