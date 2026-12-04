@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +52,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etDose: EditText
     private lateinit var etPause: EditText
 
+    // Зеркало меню/калибровки
+    private lateinit var llMirror: LinearLayout
+    private lateinit var tvMrTitle: TextView
+    private val tvMr = ArrayList<TextView>(5)
+
+    private val C_FG = 0xFFFFFFFF.toInt()
+    private val C_WARN_Y = 0xFFFFD600.toInt()
+    private val C_ALARM_R = 0xFFFF1744.toInt()
+    private val C_OK_G = 0xFF00E676.toInt()
+    private val C_DIM_G = 0xFF9E9E9E.toInt()
+    private val C_ACC = 0xFF00FFFF.toInt()
+
     private val permLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
@@ -76,6 +89,14 @@ class MainActivity : AppCompatActivity() {
         btnConnect = findViewById(R.id.btnConnect)
         etDose = findViewById(R.id.etDose)
         etPause = findViewById(R.id.etPause)
+
+        llMirror = findViewById(R.id.llMirror)
+        tvMrTitle = findViewById(R.id.tvMrTitle)
+        tvMr.add(findViewById(R.id.tvMr0))
+        tvMr.add(findViewById(R.id.tvMr1))
+        tvMr.add(findViewById(R.id.tvMr2))
+        tvMr.add(findViewById(R.id.tvMr3))
+        tvMr.add(findViewById(R.id.tvMr4))
 
         requestPerms()
 
@@ -114,6 +135,9 @@ class MainActivity : AppCompatActivity() {
         uiScope.launch {
             bt.rawStatus.collect { renderStatus(it) }
         }
+        uiScope.launch {
+            bt.rawScreen.collect { renderScreen(it) }
+        }
     }
 
     override fun onDestroy() {
@@ -122,7 +146,172 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    // ---------- Отрисовка ----------
+    // ---------- Зеркало экрана станции ----------
+
+    private fun showMirror(title: String, color: Int) {
+        llMirror.visibility = View.VISIBLE
+        tvMrTitle.text = title
+        tvMrTitle.setTextColor(color)
+    }
+
+    private fun setMr(i: Int, text: String, color: Int) {
+        tvMr[i].text = text
+        tvMr[i].setTextColor(color)
+    }
+
+    private fun tempStr(t: Int): String = (if (t >= 0) "+" else "") + t.toString()
+
+    private fun renderScreen(line: String) {
+        if (!line.startsWith("SC,")) return
+        val p = line.split(",")
+        when (p.getOrNull(1)) {
+            "MAIN" -> { llMirror.visibility = View.GONE }
+
+            "MENU" -> {
+                val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                val dose = p.getOrNull(3) ?: "10.0"
+                val pause = p.getOrNull(4) ?: "10.0"
+                val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
+                val dutm = (p.getOrNull(6) ?: "0").toIntOrNull() ?: 0
+                showMirror("МЕНЮ", C_ACC)
+                val purgeName = if (purge == 2) "РАБ" else if (purge == 1) "ЖДЁТ" else "ВЫКЛ"
+                val dutName = when (dutm) { 0 -> "ID1"; 1 -> "ID2"; else -> "ID1+ID2" }
+                val items = arrayOf(
+                    "Доза:    $dose л",
+                    "Пауза:   $pause с",
+                    "Откачка: $purgeName",
+                    "ДУТ:     $dutName",
+                    "Калибровка ДУТ >"
+                )
+                for (i in items.indices) {
+                    val sel = (i == pos)
+                    setMr(i, (if (sel) "> " else "  ") + items[i],
+                          if (sel) C_WARN_Y else C_FG)
+                }
+            }
+
+            "CAL" -> {
+                val field = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                val pouring = (p.getOrNull(3) ?: "0") == "1"
+                val calPause = (p.getOrNull(4) ?: "0") == "1"
+                val refVol = p.getOrNull(5) ?: "1.0"
+                val pp = p.getOrNull(6) ?: "450.0"
+                val pauseSec = p.getOrNull(7) ?: "30"
+                val imp = p.getOrNull(8) ?: "0"
+                val leftS = p.getOrNull(9) ?: "0"
+                val title = "КАЛИБРОВКА " + when {
+                    calPause -> "ПАУЗА"
+                    pouring -> "ПРОЛИВ"
+                    else -> "СТОП"
+                }
+                showMirror(title, C_ACC)
+                setMr(0, (if (field == 0) "> " else "  ") + "Объём: $refVol л",
+                      if (field == 0) C_WARN_Y else C_FG)
+                setMr(1, (if (field == 1) "> " else "  ") + "Имп/л: $pp",
+                      if (field == 1) C_WARN_Y else C_FG)
+                setMr(2, (if (field == 2) "> " else "  ") + "Пауза: $pauseSec с",
+                      if (field == 2) C_WARN_Y else C_FG)
+                if (calPause) setMr(3, "Авария через: $leftS с", C_WARN_Y)
+                else setMr(3, "Имп: $imp", C_DIM_G)
+                setMr(4, if (calPause) "СТАРТ-продолжить СТОП-конец"
+                         else "СТАРТ-пролив  МОДА-далее", C_DIM_G)
+            }
+
+            "DUT" -> {
+                val st = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                val pos = (p.getOrNull(3) ?: "0").toIntOrNull() ?: 0
+                val editId = (p.getOrNull(4) ?: "1").toIntOrNull() ?: 1
+                val addr = (p.getOrNull(5) ?: "1").toIntOrNull() ?: 1
+                val scode = (p.getOrNull(6) ?: "3").toIntOrNull() ?: 3
+                val avgPreset = (p.getOrNull(7) ?: "0").toIntOrNull() ?: 0
+                val avgType = (p.getOrNull(8) ?: "1").toIntOrNull() ?: 1
+                val avgTime = (p.getOrNull(9) ?: "3").toIntOrNull() ?: 3
+                val avgValid = (p.getOrNull(10) ?: "0") == "1"
+                val result = (p.getOrNull(11) ?: "0").toIntOrNull() ?: 0
+                val freq = (p.getOrNull(12) ?: "0").toLongOrNull() ?: 0L
+                val temp = (p.getOrNull(13) ?: "0").toIntOrNull() ?: 0
+                val fresh = (p.getOrNull(14) ?: "0") == "1"
+
+                val presetNames = arrayOf("SMA 3с", "SMA 5с", "SMA 10с", "EMA 5с", "EMA 10с", "EMA 20с")
+                val preset = if (avgPreset in presetNames.indices) presetNames[avgPreset] else "SMA 3с"
+                val avgTxt = if (avgValid)
+                    " [ДУТ:" + (if (avgType == 1) "SMA" else "EMA") + " " + avgTime + "с]"
+                else " [ДУТ:?]"
+
+                when (st) {
+                    0 -> {
+                        showMirror("КАЛИБРОВКА ДУТ", C_ALARM_R)
+                        val status = when (scode) {
+                            1 -> "ERR ID$addr конфликт адресов"
+                            0 -> "OK ID$addr T=" + tempStr(temp) + " F=" + freq
+                            2 -> "ERR ID$addr T=" + tempStr(temp) + " F=" + freq
+                            else -> "ERR ID$addr нет связи"
+                        }
+                        setMr(0, status, C_ALARM_R)
+                        setMr(1, (if (pos == 0) "> " else "  ") + "ID: $editId  (ДУТ=$addr)",
+                              if (pos == 0) C_WARN_Y else C_FG)
+                        setMr(2, (if (pos == 1) "> " else "  ") + "Уср: $preset$avgTxt",
+                              if (pos == 1) C_WARN_Y else C_FG)
+                        setMr(3, (if (pos == 2) "> " else "  ") + "Калибр. с топливом",
+                              if (pos == 2) C_WARN_Y else C_FG)
+                        setMr(4, (if (pos == 3) "> " else "  ") + "Калибр. без топлива",
+                              if (pos == 3) C_WARN_Y else C_FG)
+                    }
+                    1 -> {
+                        showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
+                        setMr(0, "НАПОЛНИТЕ ДАТЧИК", C_WARN_Y)
+                        setMr(1, if (fresh) "F = $freq Гц" else "F = ждём...",
+                              if (fresh) C_OK_G else C_ALARM_R)
+                        setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(3, "", C_FG)
+                        setMr(4, "", C_FG)
+                    }
+                    2 -> {
+                        showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
+                        setMr(0, "ОПУСТОШИТЕ ДАТЧИК", C_WARN_Y)
+                        setMr(1, if (fresh) "F = $freq Гц" else "F = ждём...",
+                              if (fresh) C_OK_G else C_ALARM_R)
+                        setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(3, "", C_FG)
+                        setMr(4, "", C_FG)
+                    }
+                    4 -> {
+                        showMirror("КАЛИБРОВКА БЕЗ ТОПЛИВА", C_ACC)
+                        setMr(0, "Датчик пуст?", C_WARN_Y)
+                        setMr(1, if (fresh) "F0 = $freq Гц" else "F0 = ждём...",
+                              if (fresh) C_OK_G else C_ALARM_R)
+                        setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(3, "", C_FG)
+                        setMr(4, "", C_FG)
+                    }
+                    else -> {
+                        showMirror("КАЛИБРОВКА ДУТ", C_ACC)
+                        val ok = (result == 0)
+                        setMr(0, if (ok) "F_min ЗАПИСАН" else "F_min ОШИБКА",
+                              if (ok) C_OK_G else C_ALARM_R)
+                        setMr(1, if (ok) "F_max ЗАПИСАН" else "F_max ОШИБКА",
+                              if (ok) C_OK_G else C_ALARM_R)
+                        setMr(2, "СТАРТ-повтор СТОП-выход", C_DIM_G)
+                        setMr(3, "", C_FG)
+                        setMr(4, "", C_FG)
+                    }
+                }
+            }
+
+            "ALARM" -> {
+                showMirror("АВАРИЯ!", C_ALARM_R)
+                setMr(0, "НЕТ ИМПУЛЬСОВ", C_FG)
+                setMr(1, "ВВЕРХ = БЫСТРО", C_OK_G)
+                setMr(2, "ВНИЗ = МЕДЛЕННО", C_OK_G)
+                setMr(3, "СТОП = ОТМЕНА", C_WARN_Y)
+                setMr(4, "", C_FG)
+            }
+
+            else -> llMirror.visibility = View.GONE
+        }
+    }
+
+    // ---------- Телеметрия ----------
 
     private fun renderState(st: UiState) {
         tvConn.text = when {
@@ -130,9 +319,7 @@ class MainActivity : AppCompatActivity() {
             st.reconnecting -> "Переподключение..."
             else -> "Не подключено"
         }
-        tvConn.setTextColor(
-            if (st.btConnected) 0xFF00E676.toInt() else 0xFF9E9E9E.toInt()
-        )
+        tvConn.setTextColor(if (st.btConnected) C_OK_G else C_DIM_G)
         btnConnect.text = if (st.btConnected) "Отключить" else "Подключить"
         tvError.text = st.lastError ?: ""
 
@@ -142,7 +329,6 @@ class MainActivity : AppCompatActivity() {
         tvLog.text = if (st.log.isEmpty()) "" else st.log.joinToString("\n")
     }
 
-    // Разбор строки ST,... — формат из прошивки btSendStatus()
     private fun renderStatus(line: String) {
         if (!line.startsWith("ST,")) return
         val parts = line.split(",")
@@ -198,12 +384,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun statusColor(m: String): Int = when {
-        m.startsWith("ALARM") -> 0xFFFF1744.toInt()
-        m == "RUN_FAST" -> 0xFF00E676.toInt()
+        m.startsWith("ALARM") -> C_ALARM_R
+        m == "RUN_FAST" -> C_OK_G
         m == "PAUSE_TIMER" || m == "PAUSED_DOSE" || m == "PAUSED_TIMER" ||
-                m == "CALIB" || m == "CAL_PAUSE" || m == "RUN_SLOW" -> 0xFFFFD600.toInt()
-        m == "COAST" -> 0xFF00FFFF.toInt()
-        else -> 0xFF9E9E9E.toInt()
+                m == "CALIB" || m == "CAL_PAUSE" || m == "RUN_SLOW" -> C_WARN_Y
+        m == "COAST" -> C_ACC
+        else -> C_DIM_G
     }
 
     private fun renderTable(t: TableData, tv: TextView) {
