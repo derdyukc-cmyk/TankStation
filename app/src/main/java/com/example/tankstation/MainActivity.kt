@@ -1,322 +1,184 @@
-package com.example.tankstation
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="#000000">
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.tankstation.bt.BtService
-import com.example.tankstation.model.UiState
-import kotlinx.coroutines.launch
+    <LinearLayout
+        android:orientation="vertical"
+        android:padding="10dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
 
-// Цвета как на TFT станции
-val C_BG = Color(0xFF000000)
-val C_FG = Color(0xFFFFFFFF)
-val C_ACCENT = Color(0xFF00FFFF)
-val C_WARN = Color(0xFFFFD600)
-val C_ALARM = Color(0xFFFF1744)
-val C_OK = Color(0xFF00E676)
-val C_DIM = Color(0xFF9E9E9E)
-val C_GRID = Color(0xFF39E7C0)
-val C_PANEL = Color(0xFF101014)
+        <!-- Шапка -->
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical">
 
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val bt = BtService(this)
-        setContent { StationScreen(bt) }
-    }
-}
+            <TextView android:id="@+id/tvConn"
+                android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Не подключено" android:textColor="#9E9E9E" android:textSize="14sp"/>
 
-fun statusColor(mode: String): Color = when {
-    mode.startsWith("ALARM") -> C_ALARM
-    mode == "RUN_FAST" || mode == "RUN_SLOW" -> C_OK
-    mode.startsWith("PAUSE") || mode == "CAL_PAUSE" -> C_WARN
-    else -> C_FG
-}
+            <Button android:id="@+id/btnConnect"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:backgroundTint="#26C6DA" android:textColor="#000000"
+                android:text="Подключить" android:textSize="14sp"/>
+        </LinearLayout>
 
-fun statusName(mode: String): String = when (mode) {
-    "IDLE" -> "IDLE"
-    "RUN_FAST" -> "БЫСТРО"
-    "RUN_SLOW" -> "МЕДЛЕННО"
-    "COAST" -> "СЛИВ"
-    "PAUSE_TIMER" -> "ПАУЗА"
-    "PAUSED_DOSE" -> "ПАУЗА ДОЗЫ"
-    "PAUSED_TIMER" -> "ПАУЗА ОТСЧ."
-    "TOPUP" -> "ДОЛИВ"
-    "POUR" -> "ПРОЛИВ"
-    "CALIB" -> "КАЛИБРОВКА"
-    "CAL_PAUSE" -> "КАЛ. ПАУЗА"
-    "CALIB_DUT" -> "КАЛ. ДУТ"
-    "PURGE", "PURGE_WAIT" -> "ПРОДУВКА"
-    "WAIT_POINT" -> "ОЖИД. ТОЧКИ"
-    "ALARM_DOSE" -> "АВАРИЯ!"
-    "ALARM_CAL" -> "АВАРИЯ КАЛ."
-    else -> mode
-}
+        <TextView android:id="@+id/tvError"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FF1744" android:textSize="12sp"/>
 
-@Composable
-fun StationScreen(bt: BtService) {
-    val state by bt.state.collectAsState()
-    val scope = rememberCoroutineScope()
-    var showLog by remember { mutableStateOf(false) }
-    var showDevices by remember { mutableStateOf(false) }
+        <!-- ===== Зеркало экрана станции ===== -->
+        <TextView android:id="@+id/tvState"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Режим: —" android:textColor="#FFFFFF"
+            android:textSize="26sp" android:textStyle="bold"/>
 
-    Surface(color = C_BG, modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(6.dp)
-        ) {
-            // ===== Шапка: соединение =====
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    if (state.btConnected) "● ${state.btDeviceName}"
-                    else if (state.reconnecting) "Переподключение..."
-                    else "Не подключено",
-                    color = if (state.btConnected) C_OK else C_DIM,
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    if (state.btConnected) "ОТКЛЮЧИТЬ" else "ПОДКЛЮЧИТЬ",
-                    color = C_ACCENT,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable {
-                            if (state.btConnected) bt.disconnect()
-                            else showDevices = true
-                        }
-                        .padding(6.dp)
-                )
-                Text(
-                    "ЛОГ",
-                    color = C_DIM,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .clickable { showLog = !showLog }
-                        .padding(6.dp)
-                )
-            }
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="4dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
 
-            state.lastError?.let {
-                Text(it, color = C_ALARM, fontSize = 12.sp)
-            }
+            <LinearLayout android:orientation="vertical" android:layout_weight="1"
+                android:layout_width="0dp" android:layout_height="wrap_content">
+                <TextView android:id="@+id/tvCur"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Тек. доза: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
+                <TextView android:id="@+id/tvDose"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Посл. доза: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
+                <TextView android:id="@+id/tvTotal"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Сумма: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
+            </LinearLayout>
 
-            if (showLog) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .background(C_PANEL, RoundedCornerShape(8.dp))
-                        .padding(6.dp)
-                ) {
-                    items(state.log.size) { i ->
-                        Text(state.log[i], color = C_DIM, fontSize = 11.sp,
-                             fontFamily = FontFamily.Monospace)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-            } else {
-                // ===== Зеркало экрана станции =====
-                TftMirror(state, Modifier.weight(1f))
-            }
+            <LinearLayout android:orientation="vertical" android:layout_weight="1"
+                android:layout_width="0dp" android:layout_height="wrap_content">
+                <TextView android:id="@+id/tvD1"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="ДУТ1: —" android:textColor="#FFFFFF" android:textSize="16sp"/>
+                <TextView android:id="@+id/tvD2"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="ДУТ2: —" android:textColor="#FFFFFF" android:textSize="16sp"/>
+                <TextView android:id="@+id/tvTblCount"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Точек: 0" android:textColor="#9E9E9E" android:textSize="16sp"/>
+            </LinearLayout>
+        </LinearLayout>
 
-            // ===== Пульт кнопок (как на станции) =====
-            ControlPanel(
-                on = { bt.send(it) },
-                enabled = state.btConnected
-            )
-        }
-    }
+        <TextView android:id="@+id/tvVol"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="V = —" android:textColor="#00FFFF"
+            android:textSize="22sp" android:textStyle="bold"/>
 
-    if (showDevices) {
-        val devices = remember { bt.pairedDevices() }
-        AlertDialog(
-            onDismissRequest = { showDevices = false },
-            title = { Text("Выберите модуль", color = C_FG) },
-            text = {
-                Column {
-                    if (devices.isEmpty()) Text("Пусто. Подождите скан или сопрягите модуль.", color = C_DIM)
-                    devices.forEach { d ->
-                        val name = try { d.name } catch (_: SecurityException) { "?" }
-                        val addr = try { d.address } catch (_: SecurityException) { "?" }
-                        Text(
-                            "$name  [$addr]",
-                            color = C_ACCENT,
-                            fontSize = 16.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showDevices = false
-                                    bt.connect(d)
-                                }
-                                .padding(10.dp)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Text("Закрыть", color = C_ACCENT,
-                     modifier = Modifier.clickable { showDevices = false }.padding(6.dp))
-            },
-            containerColor = C_PANEL
-        )
-    }
-}
+        <!-- ===== Пульт ===== -->
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
 
-// ===== Экран-зеркало TFT =====
-@Composable
-fun TftMirror(state: UiState, modifier: Modifier) {
-    val t = state.telemetry
-    Column(modifier = modifier.fillMaxWidth()) {
-        // Строка режима — цветом как на станции
-        Text(
-            "Режим: ${statusName(t.mode)}",
-            color = statusColor(t.mode),
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold
-        )
+            <Button android:id="@+id/btnStop"
+                android:layout_width="0dp" android:layout_weight="2"
+                android:layout_height="58dp"
+                android:backgroundTint="#B71C1C" android:textColor="#FFFFFF"
+                android:textStyle="bold" android:textSize="20sp" android:text="СТОП"/>
 
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                DataLine("Тек. доза", t.cur)
-                DataLine("Посл. доза", t.dose)
-                DataLine("Сумма", t.total)
-            }
-            Column(Modifier.weight(1f)) {
-                DataLine("ДУТ1", t.dut1)
-                DataLine("ДУТ2", t.dut2)
-                DataLine("Точек", t.tbl)
-            }
-        }
+            <Button android:id="@+id/btnUp"
+                android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="58dp" android:layout_marginStart="6dp"
+                android:backgroundTint="#0E3A3A" android:textColor="#00FFFF"
+                android:textStyle="bold" android:textSize="26sp" android:text="→"/>
+        </LinearLayout>
 
-        Text(
-            "V = ${t.v} л",
-            color = C_ACCENT,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold
-        )
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp">
 
-        Spacer(Modifier.height(4.dp))
+            <View android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="1dp"/>
 
-        // Таблицы тарировки — как на TFT
-        val list = remember(state.table1, state.table2) {
-            buildList {
-                if (state.table1.rows.isNotEmpty()) add(state.table1)
-                if (state.table2.rows.isNotEmpty()) add(state.table2)
-            }
-        }
-        if (list.isEmpty()) {
-            Text("Таблицы тарировки пусты", color = C_DIM, fontSize = 13.sp)
-        } else {
-            LazyColumn(
-                state = rememberLazyListState(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(C_PANEL, RoundedCornerShape(8.dp))
-                    .padding(4.dp)
-            ) {
-                list.forEach { table ->
-                    item {
-                        Text(table.title, color = C_GRID,
-                             fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                             modifier = Modifier.padding(vertical = 2.dp))
-                    }
-                    items(table.rows.size) { i ->
-                        val r = table.rows[i]
-                        Text(
-                            String.format("%6d  %8.2f л", r.raw, r.lit),
-                            color = C_FG,
-                            fontSize = 14.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
+            <Button android:id="@+id/btnMode"
+                android:layout_width="0dp" android:layout_weight="2"
+                android:layout_height="48dp"
+                android:backgroundTint="#1565C0" android:textColor="#FFFFFF"
+                android:textStyle="bold" android:textSize="18sp" android:text="МОДА"/>
 
-@Composable
-fun DataLine(label: String, value: String) {
-    Row {
-        Text("$label: ", color = C_DIM, fontSize = 15.sp)
-        Text(value, color = C_FG, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}
+            <View android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="1dp"/>
+        </LinearLayout>
 
-// ===== Пульт: СТОП сверху красная, СТАРТ снизу зелёная,
-// МОДА посередине синяя, стрелка вправо сверху справа,
-// стрелка влево снизу слева =====
-@Composable
-fun ControlPanel(on: (String) -> Unit, enabled: Boolean) {
-    val alpha = if (enabled) 1f else 0.4f
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp">
 
-    @Composable
-    fun Btn(text: String, cmd: String, color: Color, modifier: Modifier, fontSize: Int = 20) {
-        Box(
-            modifier = modifier
-                .alpha(alpha)
-                .height(56.dp)
-                .background(color.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                .border(2.dp, color, RoundedCornerShape(12.dp))
-                .clickable(enabled = enabled) { on(cmd) },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text, color = color, fontSize = fontSize.sp, fontWeight = FontWeight.Bold)
-        }
-    }
+            <Button android:id="@+id/btnDown"
+                android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="58dp" android:layout_marginEnd="6dp"
+                android:backgroundTint="#0E3A3A" android:textColor="#00FFFF"
+                android:textStyle="bold" android:textSize="26sp" android:text="←"/>
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Spacer(Modifier.weight(1f))
-            Btn("СТОП", "STOP", C_ALARM, Modifier.weight(2f))
-            Spacer(Modifier.width(6.dp))
-            Btn("→", "UP", C_ACCENT, Modifier.weight(1f), fontSize = 24)
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Spacer(Modifier.weight(1f))
-            Btn("МОДА", "MODE", Color(0xFF2979FF), Modifier.weight(2f), fontSize = 18)
-            Spacer(Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Btn("←", "DOWN", C_ACCENT, Modifier.weight(1f), fontSize = 24)
-            Spacer(Modifier.width(6.dp))
-            Btn("СТАРТ", "START", C_OK, Modifier.weight(2f))
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
+            <Button android:id="@+id/btnStart"
+                android:layout_width="0dp" android:layout_weight="2"
+                android:layout_height="58dp"
+                android:backgroundTint="#1B5E20" android:textColor="#FFFFFF"
+                android:textStyle="bold" android:textSize="20sp" android:text="СТАРТ"/>
+        </LinearLayout>
+
+        <!-- Доза и пауза -->
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
+            <EditText android:id="@+id/etDose" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="wrap_content"
+                android:inputType="numberDecimal" android:hint="Доза, л"/>
+            <Button android:id="@+id/btnSetDose" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="Задать"/>
+        </LinearLayout>
+
+        <LinearLayout android:orientation="horizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <EditText android:id="@+id/etPause" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="wrap_content"
+                android:inputType="numberDecimal" android:hint="Пауза, с"/>
+            <Button android:id="@+id/btnSetPause" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="Задать"/>
+        </LinearLayout>
+
+        <!-- Служебные -->
+        <Button android:id="@+id/btnSendTable" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Выгрузить таблицу (BT)"/>
+        <Button android:id="@+id/btnExportCsv" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Экспорт таблицы в CSV"/>
+        <Button android:id="@+id/btnWipe" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Очистить таблицу"/>
+        <Button android:id="@+id/btnLog" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Лог"/>
+
+        <TextView android:id="@+id/tvLog"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:background="#101014" android:padding="6dp"
+            android:fontFamily="monospace" android:textColor="#9E9E9E" android:textSize="11sp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
+            android:text="Таблицы тарировки"/>
+
+        <ScrollView android:id="@+id/scrollTable"
+            android:layout_width="match_parent" android:layout_height="260dp"
+            android:background="#101014" android:padding="6dp">
+            <LinearLayout android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/tvTable1"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:fontFamily="monospace" android:textColor="#00FFFF" android:textSize="12sp"/>
+                <TextView android:id="@+id/tvTable2"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:fontFamily="monospace" android:textColor="#FFEB3B" android:textSize="12sp"/>
+            </LinearLayout>
+        </ScrollView>
+
+    </LinearLayout>
+</ScrollView>
