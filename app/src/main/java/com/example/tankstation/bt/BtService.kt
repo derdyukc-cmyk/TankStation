@@ -49,7 +49,12 @@ class BtService(private val context: Context) {
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
+
+    // Сырая телеметрия ST,... — для экрана-зеркала станции
     val rawStatus = MutableStateFlow("")
+
+    // Сырое зеркало экрана SC,... (меню, калибровка ДУТ, авария)
+    val rawScreen = MutableStateFlow("")
 
     private var t1 = TableData(title = "DUT1")
     private var t2 = TableData(title = "DUT2")
@@ -238,6 +243,7 @@ class BtService(private val context: Context) {
                 var tx: BluetoothGattCharacteristic? = null
                 var rx: BluetoothGattCharacteristic? = null
 
+                // Сначала Nordic UART
                 val nus = services.firstOrNull { it.uuid == NUS_SERVICE }
                 if (nus != null) {
                     tx = nus.getCharacteristic(NUS_TX)
@@ -245,6 +251,7 @@ class BtService(private val context: Context) {
                     log("BLE: найден Nordic UART")
                 }
 
+                // Затем модули на FFE0 (HM-10 и подобные)
                 if (tx == null || rx == null) {
                     val s = services.firstOrNull { it.uuid.toString().startsWith("0000ffe0") }
                     if (s != null) {
@@ -256,6 +263,7 @@ class BtService(private val context: Context) {
                     }
                 }
 
+                // В крайнем случае — первый сервис с парой write/notify
                 if (tx == null || rx == null) {
                     outer@ for (s in services) {
                         var t: BluetoothGattCharacteristic? = null
@@ -344,6 +352,10 @@ class BtService(private val context: Context) {
 
     private fun handleLine(line: String) {
         if (line.isEmpty()) return
+
+        // === NEW: сырое зеркало экрана для телефона ===
+        if (line.startsWith("SC,")) rawScreen.value = line
+        // Сырая телеметрия
         if (line.startsWith("ST,")) rawStatus.value = line
 
         if (Protocol.isTableStart(line)) {
