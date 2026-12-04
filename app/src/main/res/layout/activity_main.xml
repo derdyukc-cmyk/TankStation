@@ -132,7 +132,8 @@
             android:layout_marginTop="12dp">
             <EditText android:id="@+id/etDose" android:layout_width="0dp"
                 android:layout_weight="1" android:layout_height="wrap_content"
-                android:inputType="numberDecimal" android:hint="Доза, л"/>
+                android:inputType="numberDecimal" android:hint="Доза, л"
+                android:textColor="#FFFFFF" android:textColorHint="#9E9E9E"/>
             <Button android:id="@+id/btnSetDose" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Задать"/>
         </LinearLayout>
@@ -141,7 +142,8 @@
             android:layout_width="match_parent" android:layout_height="wrap_content">
             <EditText android:id="@+id/etPause" android:layout_width="0dp"
                 android:layout_weight="1" android:layout_height="wrap_content"
-                android:inputType="numberDecimal" android:hint="Пауза, с"/>
+                android:inputType="numberDecimal" android:hint="Пауза, с"
+                android:textColor="#FFFFFF" android:textColorHint="#9E9E9E"/>
             <Button android:id="@+id/btnSetPause" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="Задать"/>
         </LinearLayout>
