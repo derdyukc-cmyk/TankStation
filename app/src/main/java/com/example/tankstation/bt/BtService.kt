@@ -20,8 +20,8 @@ class BtService(private val context: Context) {
 
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-        private const val MAX_RECONNECT_RETRIES = 2      // мало: не долбим модуль
-        private const val RECONNECT_DELAY_MS = 10000L    // модуль отдыхает 10 секунд
+        private const val MAX_RECONNECT_RETRIES = 2
+        private const val RECONNECT_DELAY_MS = 10000L
         private const val CONNECT_ATTEMPTS = 5
         private const val CONNECT_RETRY_DELAY_MS = 2000L
     }
@@ -33,6 +33,7 @@ class BtService(private val context: Context) {
     private var lastDevice: BluetoothDevice? = null
     private var reconnectAttempts = 0
     private var manualDisconnect = false
+    private var connGen = 0   // поколение сессии: гасит устаревшие задачи
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
@@ -62,17 +63,18 @@ class BtService(private val context: Context) {
     }
 
     fun connect(device: BluetoothDevice) {
+        connGen++                      // все прошлые задачи отныне устарели
+        val gen = connGen
         manualDisconnect = false
         lastDevice = device
         reconnectAttempts = 0
-        doConnect(device)
+        doConnect(device, gen)
     }
 
-    // Точная методика Serial Bluetooth Terminal (kai-morich):
-    // secure RFCOMM сокет по SPP UUID, без cancelDiscovery и SDP-запросов,
-    // подключение в отдельном потоке, чтение сырых байтов
+    // Методика Serial Bluetooth Terminal: secure RFCOMM по SPP UUID,
+    // попытки в цикле, без долбёжки фоном
     @SuppressLint("MissingPermission")
-    private fun doConnect(device: BluetoothDevice) {
+    private fun doConnect(device: BluetoothDevice, gen: Int) {
         disconnectInternal()
 
         if (!hasPermission()) {
@@ -86,12 +88,13 @@ class BtService(private val context: Context) {
         }
 
         scope.launch {
+            if (gen != connGen) return@launch
             val devName = try { device.name } catch (_: SecurityException) { "?" }
             val devAddr = try { device.address } catch (_: SecurityException) { "?" }
             log("Подключаюсь к: $devName [$devAddr]")
 
             for (attempt in 1..CONNECT_ATTEMPTS) {
-                if (manualDisconnect) return@launch
+                if (gen != connGen || manualDisconnect) return@launch
                 val s: BluetoothSocket = try {
                     device.createRfcommSocketToServiceRecord(SPP_UUID)
                 } catch (e: Exception) {
@@ -100,6 +103,10 @@ class BtService(private val context: Context) {
                 }
                 try {
                     s.connect()
+                    if (gen != connGen) {          // пока мы подключались, началась новая сессия
+                        try { s.close() } catch (_: Exception) {}
+                        return@launch
+                    }
                     socket = s
                     output = s.outputStream
                     reconnectAttempts = 0
@@ -108,7 +115,7 @@ class BtService(private val context: Context) {
                                 reconnecting = false, lastError = null)
                     }
                     log("Подключено: $devName (попытка $attempt)")
-                    startReading(s)
+                    startReading(s, gen)
                     return@launch
                 } catch (e: Exception) {
                     log("Попытка $attempt/$CONNECT_ATTEMPTS: ${e.javaClass.simpleName}: ${e.message}")
@@ -116,24 +123,27 @@ class BtService(private val context: Context) {
                     delay(CONNECT_RETRY_DELAY_MS)
                 }
             }
+            if (gen != connGen) return@launch
             log("Все попытки не удались")
             _state.update {
                 it.copy(btConnected = false, reconnecting = false,
                         lastError = "Не подключилось (см. Лог)")
             }
-            scheduleReconnect()
+            scheduleReconnect(gen)
         }
     }
 
-    private fun scheduleReconnect() {
+    private fun scheduleReconnect(parentGen: Int) {
         if (manualDisconnect) return
-        if (reconnectAttempts >= MAX_RECONNECT_RETRIES) return  // сдаёмся тихо, не долбим
+        if (reconnectAttempts >= MAX_RECONNECT_RETRIES) return
         reconnectAttempts++
         _state.update { it.copy(reconnecting = true,
                 lastError = "Повтор через 10 с ($reconnectAttempts/$MAX_RECONNECT_RETRIES)") }
         scope.launch {
             delay(RECONNECT_DELAY_MS)
-            if (!manualDisconnect && lastDevice != null) doConnect(lastDevice!!)
+            if (parentGen == connGen && !manualDisconnect && lastDevice != null) {
+                doConnect(lastDevice!!, parentGen)
+            }
         }
     }
 
@@ -151,14 +161,13 @@ class BtService(private val context: Context) {
         output = null
     }
 
-    // Чтение сырых байтов, как в терминале; строки режем сами
-    private fun startReading(socket: BluetoothSocket) {
+    private fun startReading(socket: BluetoothSocket, gen: Int) {
         readJob = scope.launch {
             val input = socket.inputStream
             val buffer = ByteArray(1024)
             var acc = ""
             try {
-                while (isActive) {
+                while (isActive && gen == connGen) {
                     val len = input.read(buffer)
                     if (len < 0) break
                     acc += String(buffer, 0, len)
@@ -172,9 +181,9 @@ class BtService(private val context: Context) {
             } catch (_: Exception) {
                 // разрыв
             } finally {
-                if (!manualDisconnect) {
+                if (!manualDisconnect && gen == connGen) {
                     _state.update { it.copy(btConnected = false) }
-                    scheduleReconnect()
+                    scheduleReconnect(gen)
                 }
             }
         }
