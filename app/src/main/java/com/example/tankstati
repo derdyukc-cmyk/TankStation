@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.example.tankstation.model.TableData
+import com.example.tankstation.model.TableRow
 import com.example.tankstation.model.UiState
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +51,7 @@ class BtService(private val context: Context) {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
-    // Сырая телеметрия ST,... — для экрана-зеркала станции
+    // Сырая телеметрия ST,... — для зеркала телеметрии на главном экране
     val rawStatus = MutableStateFlow("")
 
     // Сырое зеркало экрана SC,... (меню, калибровка ДУТ, авария)
@@ -353,10 +354,33 @@ class BtService(private val context: Context) {
     private fun handleLine(line: String) {
         if (line.isEmpty()) return
 
-        // === NEW: сырое зеркало экрана для телефона ===
+        // Сырое зеркало экрана для телефона
         if (line.startsWith("SC,")) rawScreen.value = line
         // Сырая телеметрия
         if (line.startsWith("ST,")) rawStatus.value = line
+
+        // Автоточка от станции: PT,<idx>,<raw1>,<raw2>,<lit>
+        if (line.startsWith("PT,")) {
+            val p = line.split(",")
+            val idx = p.getOrNull(1)?.toIntOrNull() ?: return
+            val r1 = p.getOrNull(2)?.toIntOrNull() ?: 0xFFFF
+            val r2 = p.getOrNull(3)?.toIntOrNull() ?: 0xFFFF
+            val lit = p.getOrNull(4)?.replace(',', '.')?.toFloatOrNull() ?: return
+            fun apply(t: TableData, raw: Int, title: String): TableData {
+                if (raw >= 0xFFFF) return t
+                val rows = t.rows.toMutableList()
+                val row = TableRow(raw, lit)
+                if (idx < rows.size) rows[idx] = row else rows.add(row)
+                return TableData(title = title, rows = rows)
+            }
+            _state.update { st ->
+                st.copy(
+                    table1 = apply(st.table1, r1, "DUT1"),
+                    table2 = apply(st.table2, r2, "DUT2")
+                )
+            }
+            return
+        }
 
         if (Protocol.isTableStart(line)) {
             if (line.contains("DUT1")) { t1 = TableData(title = "DUT1"); collecting = 1 }
