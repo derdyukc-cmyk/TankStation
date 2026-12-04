@@ -1,184 +1,279 @@
-<?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:background="#000000">
+package com.example.tankstation
 
-    <LinearLayout
-        android:orientation="vertical"
-        android:padding="10dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+import android.Manifest
+import android.bluetooth.BluetoothDevice
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.lifecycleScope
+import com.example.tankstation.bt.BtService
+import com.example.tankstation.model.TableData
+import com.example.tankstation.model.UiState
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-        <!-- Шапка -->
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical">
+class MainActivity : AppCompatActivity() {
 
-            <TextView android:id="@+id/tvConn"
-                android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:text="Не подключено" android:textColor="#9E9E9E" android:textSize="14sp"/>
+    private lateinit var bt: BtService
 
-            <Button android:id="@+id/btnConnect"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:backgroundTint="#26C6DA" android:textColor="#000000"
-                android:text="Подключить" android:textSize="14sp"/>
-        </LinearLayout>
+    private lateinit var tvConn: TextView
+    private lateinit var tvError: TextView
+    private lateinit var tvState: TextView
+    private lateinit var tvCur: TextView
+    private lateinit var tvDose: TextView
+    private lateinit var tvTotal: TextView
+    private lateinit var tvVol: TextView
+    private lateinit var tvD1: TextView
+    private lateinit var tvD2: TextView
+    private lateinit var tvTblCount: TextView
+    private lateinit var tvTable1: TextView
+    private lateinit var tvTable2: TextView
+    private lateinit var tvLog: TextView
+    private lateinit var btnConnect: Button
+    private lateinit var etDose: EditText
+    private lateinit var etPause: EditText
 
-        <TextView android:id="@+id/tvError"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textColor="#FF1744" android:textSize="12sp"/>
+    private val permLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
-        <!-- ===== Зеркало экрана станции ===== -->
-        <TextView android:id="@+id/tvState"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Режим: —" android:textColor="#FFFFFF"
-            android:textSize="26sp" android:textStyle="bold"/>
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
 
-        <LinearLayout android:orientation="horizontal" android:layout_marginTop="4dp"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
+        bt = BtService(this)
 
-            <LinearLayout android:orientation="vertical" android:layout_weight="1"
-                android:layout_width="0dp" android:layout_height="wrap_content">
-                <TextView android:id="@+id/tvCur"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Тек. доза: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
-                <TextView android:id="@+id/tvDose"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Посл. доза: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
-                <TextView android:id="@+id/tvTotal"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Сумма: 0.00 л" android:textColor="#FFFFFF" android:textSize="16sp"/>
-            </LinearLayout>
+        tvConn = findViewById(R.id.tvConn)
+        tvError = findViewById(R.id.tvError)
+        tvState = findViewById(R.id.tvState)
+        tvCur = findViewById(R.id.tvCur)
+        tvDose = findViewById(R.id.tvDose)
+        tvTotal = findViewById(R.id.tvTotal)
+        tvVol = findViewById(R.id.tvVol)
+        tvD1 = findViewById(R.id.tvD1)
+        tvD2 = findViewById(R.id.tvD2)
+        tvTblCount = findViewById(R.id.tvTblCount)
+        tvTable1 = findViewById(R.id.tvTable1)
+        tvTable2 = findViewById(R.id.tvTable2)
+        tvLog = findViewById(R.id.tvLog)
+        btnConnect = findViewById(R.id.btnConnect)
+        etDose = findViewById(R.id.etDose)
+        etPause = findViewById(R.id.etPause)
 
-            <LinearLayout android:orientation="vertical" android:layout_weight="1"
-                android:layout_width="0dp" android:layout_height="wrap_content">
-                <TextView android:id="@+id/tvD1"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="ДУТ1: —" android:textColor="#FFFFFF" android:textSize="16sp"/>
-                <TextView android:id="@+id/tvD2"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="ДУТ2: —" android:textColor="#FFFFFF" android:textSize="16sp"/>
-                <TextView android:id="@+id/tvTblCount"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Точек: 0" android:textColor="#9E9E9E" android:textSize="16sp"/>
-            </LinearLayout>
-        </LinearLayout>
+        requestPerms()
 
-        <TextView android:id="@+id/tvVol"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="V = —" android:textColor="#00FFFF"
-            android:textSize="22sp" android:textStyle="bold"/>
+        btnConnect.setOnClickListener {
+            if (bt.state.value.btConnected) bt.disconnect()
+            else if (!requestPerms()) showDeviceDialog()
+        }
+        findViewById<Button>(R.id.btnStart).setOnClickListener { bt.send("START") }
+        findViewById<Button>(R.id.btnStop).setOnClickListener { bt.send("STOP") }
+        findViewById<Button>(R.id.btnMode).setOnClickListener { bt.send("MODE") }
+        findViewById<Button>(R.id.btnUp).setOnClickListener { bt.send("UP") }
+        findViewById<Button>(R.id.btnDown).setOnClickListener { bt.send("DOWN") }
+        findViewById<Button>(R.id.btnSendTable).setOnClickListener { bt.send("STARTLONG") }
+        findViewById<Button>(R.id.btnWipe).setOnClickListener { bt.send("WIPE") }
+        findViewById<Button>(R.id.btnLog).setOnClickListener {
+            tvLog.visibility =
+                if (tvLog.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        findViewById<Button>(R.id.btnSetDose).setOnClickListener {
+            val v = etDose.text.toString().replace(',', '.').toDoubleOrNull()
+            if (v != null && v >= 0.5 && v <= 1000.0) {
+                bt.send(String.format(Locale.US, "DOSE:%.2f", v))
+            } else Toast.makeText(this, "Доза: от 0.5 до 1000 л", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.btnSetPause).setOnClickListener {
+            val v = etPause.text.toString().replace(',', '.').toDoubleOrNull()
+            if (v != null && v >= 0.0 && v <= 3600.0) {
+                bt.send(String.format(Locale.US, "PAUSE:%.1f", v))
+            } else Toast.makeText(this, "Пауза: от 0 до 3600 с", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.btnExportCsv).setOnClickListener { exportCsv() }
 
-        <!-- ===== Пульт ===== -->
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp">
+        lifecycleScope.launch {
+            bt.state.collect { st -> renderState(st) }
+        }
+        lifecycleScope.launch {
+            bt.rawStatus.collect { renderStatus(it) }
+        }
+    }
 
-            <Button android:id="@+id/btnStop"
-                android:layout_width="0dp" android:layout_weight="2"
-                android:layout_height="58dp"
-                android:backgroundTint="#B71C1C" android:textColor="#FFFFFF"
-                android:textStyle="bold" android:textSize="20sp" android:text="СТОП"/>
+    override fun onDestroy() {
+        bt.shutdown()
+        super.onDestroy()
+    }
 
-            <Button android:id="@+id/btnUp"
-                android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="58dp" android:layout_marginStart="6dp"
-                android:backgroundTint="#0E3A3A" android:textColor="#00FFFF"
-                android:textStyle="bold" android:textSize="26sp" android:text="→"/>
-        </LinearLayout>
+    // ---------- Отрисовка ----------
 
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp">
+    private fun renderState(st: UiState) {
+        tvConn.text = when {
+            st.btConnected -> "Подключено: ${st.btDeviceName}"
+            st.reconnecting -> "Переподключение..."
+            else -> "Не подключено"
+        }
+        tvConn.setTextColor(
+            if (st.btConnected) 0xFF00E676.toInt() else 0xFF9E9E9E.toInt()
+        )
+        btnConnect.text = if (st.btConnected) "Отключить" else "Подключить"
+        tvError.text = st.lastError ?: ""
 
-            <View android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="1dp"/>
+        renderTable(st.table1, tvTable1)
+        renderTable(st.table2, tvTable2)
 
-            <Button android:id="@+id/btnMode"
-                android:layout_width="0dp" android:layout_weight="2"
-                android:layout_height="48dp"
-                android:backgroundTint="#1565C0" android:textColor="#FFFFFF"
-                android:textStyle="bold" android:textSize="18sp" android:text="МОДА"/>
+        tvLog.text = if (st.log.isEmpty()) "" else st.log.joinToString("\n")
+    }
 
-            <View android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="1dp"/>
-        </LinearLayout>
+    // Разбор строки ST,... — формат из прошивки btSendStatus()
+    private fun renderStatus(line: String) {
+        if (!line.startsWith("ST,")) return
+        val parts = line.split(",")
+        val mode = parts.getOrNull(1) ?: "IDLE"
+        var cur = "0.00"; var dose = "0.00"; var total = "0.00"
+        var d1 = "—"; var d2 = "—"; var v = "—"; var tbl = "0"
+        for (i in 2 until parts.size) {
+            val p = parts[i]
+            val eq = p.indexOf('=')
+            if (eq <= 0) continue
+            val k = p.substring(0, eq).trim()
+            val vv = p.substring(eq + 1).trim()
+            when (k) {
+                "cur" -> cur = vv
+                "dose" -> dose = vv
+                "total" -> total = vv
+                "D1" -> d1 = if (vv == "65535") "—" else vv
+                "D2" -> d2 = if (vv == "65535") "—" else vv
+                "V" -> v = vv
+                "tbl" -> tbl = vv
+            }
+        }
+        tvState.text = "Режим: ${statusName(mode)}"
+        tvState.setTextColor(statusColor(mode))
+        tvCur.text = "Тек. доза: $cur л"
+        tvDose.text = "Посл. доза: $dose л"
+        tvTotal.text = "Сумма: $total л"
+        tvVol.text = "V = $v л"
+        tvD1.text = "ДУТ1: $d1"
+        tvD2.text = "ДУТ2: $d2"
+        tvTblCount.text = "Точек: $tbl"
+    }
 
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp">
+    private fun statusName(m: String) = when (m) {
+        "IDLE" -> "ГОТОВ"
+        "RUN_FAST" -> "БЫСТРО"
+        "RUN_SLOW" -> "МЕДЛЕННО"
+        "COAST" -> "ХВОСТ"
+        "PAUSE_TIMER" -> "ПАУЗА"
+        "PAUSED_DOSE" -> "ПАУЗА ДОЗЫ"
+        "PAUSED_TIMER" -> "ПАУЗА ОТСЧ."
+        "TOPUP" -> "ДОЛИВ"
+        "POUR" -> "ПРОЛИВ"
+        "CALIB" -> "КАЛИБРОВКА"
+        "CAL_PAUSE" -> "КАЛ. ПАУЗА"
+        "CALIB_DUT" -> "КАЛ. ДУТ"
+        "PURGE" -> "ПРОДУВКА"
+        "PURGE_WAIT" -> "ПРОДУВКА ОЖИД."
+        "WAIT_POINT" -> "ОЖИД. ТОЧКИ"
+        "ALARM_DOSE" -> "АВАРИЯ!"
+        "ALARM_CAL" -> "АВАРИЯ КАЛ."
+        else -> m
+    }
 
-            <Button android:id="@+id/btnDown"
-                android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="58dp" android:layout_marginEnd="6dp"
-                android:backgroundTint="#0E3A3A" android:textColor="#00FFFF"
-                android:textStyle="bold" android:textSize="26sp" android:text="←"/>
+    private fun statusColor(m: String): Int = when {
+        m.startsWith("ALARM") -> 0xFFFF1744.toInt()
+        m == "RUN_FAST" -> 0xFF00E676.toInt()
+        m == "PAUSE_TIMER" || m == "PAUSED_DOSE" || m == "PAUSED_TIMER" ||
+                m == "CALIB" || m == "CAL_PAUSE" || m == "RUN_SLOW" -> 0xFFFFD600.toInt()
+        m == "COAST" -> 0xFF00FFFF.toInt()
+        else -> 0xFF9E9E9E.toInt()
+    }
 
-            <Button android:id="@+id/btnStart"
-                android:layout_width="0dp" android:layout_weight="2"
-                android:layout_height="58dp"
-                android:backgroundTint="#1B5E20" android:textColor="#FFFFFF"
-                android:textStyle="bold" android:textSize="20sp" android:text="СТАРТ"/>
-        </LinearLayout>
+    private fun renderTable(t: TableData, tv: TextView) {
+        if (t.rows.isEmpty()) { tv.text = ""; return }
+        val sb = StringBuilder(t.title).append('\n')
+        for (r in t.rows) {
+            sb.append(String.format(Locale.US, "%8s  %8.2f л%n", r.raw.toString(), r.lit))
+        }
+        tv.text = sb.toString()
+    }
 
-        <!-- Доза и пауза -->
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp">
-            <EditText android:id="@+id/etDose" android:layout_width="0dp"
-                android:layout_weight="1" android:layout_height="wrap_content"
-                android:inputType="numberDecimal" android:hint="Доза, л"/>
-            <Button android:id="@+id/btnSetDose" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Задать"/>
-        </LinearLayout>
+    // ---------- Выбор устройства ----------
 
-        <LinearLayout android:orientation="horizontal"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
-            <EditText android:id="@+id/etPause" android:layout_width="0dp"
-                android:layout_weight="1" android:layout_height="wrap_content"
-                android:inputType="numberDecimal" android:hint="Пауза, с"/>
-            <Button android:id="@+id/btnSetPause" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Задать"/>
-        </LinearLayout>
+    private fun showDeviceDialog() {
+        val devs = bt.pairedDevices()
+        if (devs.isEmpty()) {
+            Toast.makeText(this, "Устройств нет — подождите 15–20 с (идёт скан)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val names = devs.map { d ->
+            val n = try { d.name } catch (_: SecurityException) { "?" }
+            "$n  [${d.address}]"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Выберите модуль")
+            .setItems(names) { _, which -> bt.connect(devs[which]) }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
 
-        <!-- Служебные -->
-        <Button android:id="@+id/btnSendTable" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="Выгрузить таблицу (BT)"/>
-        <Button android:id="@+id/btnExportCsv" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="Экспорт таблицы в CSV"/>
-        <Button android:id="@+id/btnWipe" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="Очистить таблицу"/>
-        <Button android:id="@+id/btnLog" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="Лог"/>
+    private fun requestPerms(): Boolean {
+        val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        else
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        return if (missing.isNotEmpty()) {
+            permLauncher.launch(missing.toTypedArray())
+            true
+        } else false
+    }
 
-        <TextView android:id="@+id/tvLog"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:visibility="gone"
-            android:background="#101014" android:padding="6dp"
-            android:fontFamily="monospace" android:textColor="#9E9E9E" android:textSize="11sp"/>
+    // ---------- Экспорт CSV ----------
 
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textStyle="bold" android:paddingTop="12dp" android:textColor="#FFFFFF"
-            android:text="Таблицы тарировки"/>
-
-        <ScrollView android:id="@+id/scrollTable"
-            android:layout_width="match_parent" android:layout_height="260dp"
-            android:background="#101014" android:padding="6dp">
-            <LinearLayout android:orientation="vertical"
-                android:layout_width="match_parent" android:layout_height="wrap_content">
-                <TextView android:id="@+id/tvTable1"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:textColor="#00FFFF" android:textSize="12sp"/>
-                <TextView android:id="@+id/tvTable2"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:fontFamily="monospace" android:textColor="#FFEB3B" android:textSize="12sp"/>
-            </LinearLayout>
-        </ScrollView>
-
-    </LinearLayout>
-</ScrollView>
+    private fun exportCsv() {
+        val st = bt.state.value
+        val tables = listOf(st.table1, st.table2).filter { it.rows.isNotEmpty() }
+        if (tables.isEmpty()) {
+            Toast.makeText(this, "Таблицы пусты", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val sb = StringBuilder()
+        for (t in tables) {
+            sb.append(t.title).append('\n')
+            sb.append("raw;liters\n")
+            for (r in t.rows) {
+                sb.append(r.raw.toString()).append(';')
+                    .append(String.format(Locale.US, "%.2f", r.lit)).append('\n')
+            }
+            sb.append('\n')
+        }
+        try {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val f = File(cacheDir, "tar_$stamp.csv")
+            f.writeText(sb.toString())
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
+            val intent = Intent(Intent.ACTION_SEND)
+            intent.type = "text/csv"
+            intent.putExtra(Intent.EXTRA_STREAM, uri)
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(intent, "Экспорт CSV"))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Ошибка экспорта: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
