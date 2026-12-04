@@ -73,7 +73,33 @@
             android:layout_marginTop="4dp"
             android:text="V = —" android:textColor="#00FFFF"
             android:textSize="22sp" android:textStyle="bold"/>
+<!-- ===== Зеркало меню/калибровки ===== -->
+<LinearLayout android:id="@+id/llMirror"
+    android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="6dp" android:background="#101014" android:padding="6dp"
+    android:visibility="gone">
+    <TextView android:id="@+id/tvMrTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#00FFFF" android:textSize="16sp" android:textStyle="bold"/>
+    <TextView android:id="@+id/tvMr0"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+    <TextView android:id="@+id/tvMr1"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+    <TextView android:id="@+id/tvMr2"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+    <TextView android:id="@+id/tvMr3"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+    <TextView android:id="@+id/tvMr4"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:textColor="#FFFFFF" android:textSize="15sp"/>
+</LinearLayout>
 
+        
         <!-- ===== Пульт ===== -->
         <LinearLayout android:orientation="horizontal"
             android:layout_width="match_parent" android:layout_height="wrap_content"
