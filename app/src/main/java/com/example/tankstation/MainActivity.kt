@@ -56,7 +56,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnConnect: Button
     private lateinit var graph: GraphView
 
-    // Зеркало меню/калибровки — 6 строк (добавлена «Калибровка счётчика»)
+    // Зеркало меню/калибровки — 6 строк
     private lateinit var llMirror: LinearLayout
     private lateinit var tvMrTitle: TextView
     private val tvMr = ArrayList<TextView>(6)
@@ -227,9 +227,7 @@ class MainActivity : AppCompatActivity() {
                 val pause = p.getOrNull(4) ?: "10.0"
                 val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
                 val dutm = (p.getOrNull(6) ?: "0").toIntOrNull() ?: 0
-                val remain = p.getOrNull(7)?.toLongOrNull() ?: -1
-                val title = if (remain >= 0) "МЕНЮ  t=$remain с" else "МЕНЮ"
-                showMirror(title, C_ACC)
+                showMirror("МЕНЮ", C_ACC)
                 val purgeName = if (purge == 2) "РАБ" else if (purge == 1) "ЖДЁТ" else "ВЫКЛ"
                 val dutName = when (dutm) { 0 -> "ID1"; 1 -> "ID2"; else -> "ID1+ID2" }
                 val items = arrayOf(
@@ -421,12 +419,7 @@ class MainActivity : AppCompatActivity() {
         }
         tvState.text = "Режим: ${statusName(mode)}"
         tvState.setTextColor(statusColor(mode))
-        if (pr >= 0) {
-            tvPause.text = "Пауза: $pr с"
-            tvPause.visibility = View.VISIBLE
-        } else {
-            tvPause.visibility = View.GONE
-        }
+        tvPause.text = if (pr >= 0) "Пауза: $pr с" else "Пауза: —"
         tvCur.text = "Тек. доза: $cur л"
         tvTotal.text = "Сумма: $total л"
         tvVol.text = "V = $v л"
@@ -575,9 +568,6 @@ class GraphView @JvmOverloads constructor(
         val padL = 56f; val padB = 26f; val padT = 12f; val padR = 12f
         val cw = w - padL - padR
         val ch = h - padT - padB
-        if (cw <= 10 || ch > 10) {
-            // продолжаем
-        }
         if (cw <= 10 || ch <= 10) return
 
         var maxRaw = 100f
