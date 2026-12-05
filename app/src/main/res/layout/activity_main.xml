@@ -37,6 +37,11 @@
             android:layout_marginTop="8dp"
             android:text="Режим: —" android:textColor="#FFFFFF"
             android:textSize="26sp" android:textStyle="bold"/>
+        <TextView android:id="@+id/tvPause"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:visibility="gone"
+            android:text="Пауза: 0 с" android:textColor="#FFD600"
+            android:textSize="24sp" android:textStyle="bold"/>
 
         <LinearLayout android:orientation="horizontal" android:layout_marginTop="4dp"
             android:layout_width="match_parent" android:layout_height="wrap_content">
