@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvConn: TextView
     private lateinit var tvError: TextView
     private lateinit var tvState: TextView
+    private lateinit var tvPause: TextView
     private lateinit var tvCur: TextView
     private lateinit var tvTotal: TextView
     private lateinit var tvVol: TextView
@@ -87,6 +88,7 @@ class MainActivity : AppCompatActivity() {
         tvConn = findViewById(R.id.tvConn)
         tvError = findViewById(R.id.tvError)
         tvState = findViewById(R.id.tvState)
+        tvPause = findViewById(R.id.tvPause)
         tvCur = findViewById(R.id.tvCur)
         tvTotal = findViewById(R.id.tvTotal)
         tvVol = findViewById(R.id.tvVol)
@@ -400,6 +402,7 @@ class MainActivity : AppCompatActivity() {
         val mode = parts.getOrNull(1) ?: "IDLE"
         var cur = "0.00"; var total = "0.00"
         var d1 = "—"; var d2 = "—"; var v = "—"; var tbl = "0"
+        var pr = -1L
         for (i in 2 until parts.size) {
             val p = parts[i]
             val eq = p.indexOf('=')
@@ -413,10 +416,17 @@ class MainActivity : AppCompatActivity() {
                 "D2" -> d2 = if (vv == "65535") "—" else vv
                 "V" -> v = vv
                 "tbl" -> tbl = vv
+                "pr" -> pr = vv.toLongOrNull() ?: -1L
             }
         }
         tvState.text = "Режим: ${statusName(mode)}"
         tvState.setTextColor(statusColor(mode))
+        if (pr >= 0) {
+            tvPause.text = "Пауза: $pr с"
+            tvPause.visibility = View.VISIBLE
+        } else {
+            tvPause.visibility = View.GONE
+        }
         tvCur.text = "Тек. доза: $cur л"
         tvTotal.text = "Сумма: $total л"
         tvVol.text = "V = $v л"
@@ -565,6 +575,9 @@ class GraphView @JvmOverloads constructor(
         val padL = 56f; val padB = 26f; val padT = 12f; val padR = 12f
         val cw = w - padL - padR
         val ch = h - padT - padB
+        if (cw <= 10 || ch > 10) {
+            // продолжаем
+        }
         if (cw <= 10 || ch <= 10) return
 
         var maxRaw = 100f
