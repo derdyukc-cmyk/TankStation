@@ -167,7 +167,7 @@ class MainActivity : AppCompatActivity() {
                         bt.send("MODE")   // открыть заново, позиция 0
                         delay(200)
                         repeat(i) { bt.send("MODE"); delay(120) }
-                }
+                    }
                 }
             }
             "DUT" -> {
@@ -201,7 +201,6 @@ class MainActivity : AppCompatActivity() {
         tvMrTitle.setTextColor(color)
     }
 
-   
     private fun setMr(i: Int, text: String, color: Int) {
         tvMr[i].text = text
         tvMr[i].setTextColor(color)
@@ -215,7 +214,7 @@ class MainActivity : AppCompatActivity() {
         lastScr = p.getOrNull(1) ?: "MAIN"
         when (lastScr) {
             "MAIN" -> {
-                llMirror.visibility = View.GONE
+                llMirror.visibility = View.INVISIBLE
                 menuPosCur = -1; dutPosCur = -1; calFieldCur = -1
             }
 
@@ -226,7 +225,9 @@ class MainActivity : AppCompatActivity() {
                 val pause = p.getOrNull(4) ?: "10.0"
                 val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
                 val dutm = (p.getOrNull(6) ?: "0").toIntOrNull() ?: 0
-                showMirror("МЕНЮ", C_ACC)
+                val remain = p.getOrNull(7)?.toLongOrNull() ?: -1
+                val title = if (remain >= 0) "МЕНЮ  t=$remain с" else "МЕНЮ"
+                showMirror(title, C_ACC)
                 val purgeName = if (purge == 2) "РАБ" else if (purge == 1) "ЖДЁТ" else "ВЫКЛ"
                 val dutName = when (dutm) { 0 -> "ID1"; 1 -> "ID2"; else -> "ID1+ID2" }
                 val items = arrayOf(
@@ -359,7 +360,7 @@ class MainActivity : AppCompatActivity() {
 
             "ALARM" -> {
                 showMirror("АВАРИЯ!", C_ALARM_R)
-                setMr(0, "НЕТ ИМПУЛЬСов", C_FG)
+                setMr(0, "НЕТ ИМПУЛЬСОВ", C_FG)
                 setMr(1, "ВВЕРХ = БЫСТРО", C_OK_G)
                 setMr(2, "ВНИЗ = МЕДЛЕННО", C_OK_G)
                 setMr(3, "СТОП = ОТМЕНА", C_WARN)
@@ -367,7 +368,7 @@ class MainActivity : AppCompatActivity() {
                 setMr(5, "", C_FG)
             }
 
-            else -> llMirror.visibility = View.GONE
+            else -> llMirror.visibility = View.INVISIBLE
         }
     }
 
@@ -476,7 +477,7 @@ class MainActivity : AppCompatActivity() {
             "$n  [${d.address}]"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Выберите модule")
+            .setTitle("Выберите модуль")
             .setItems(names) { _, which -> bt.connect(devs[which]) }
             .setNegativeButton("Закрыть", null)
             .show()
@@ -521,7 +522,7 @@ class MainActivity : AppCompatActivity() {
             f.writeText(sb.toString())
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
             val intent = Intent(Intent.ACTION_SEND)
-            intent.type = " text/csv"
+            intent.type = "text/csv"
             intent.putExtra(Intent.EXTRA_STREAM, uri)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(intent, "Экспорт CSV"))
