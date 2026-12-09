@@ -562,7 +562,10 @@ class MainActivity : AppCompatActivity() {
         s.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().replace(' ', '_')
 
     private fun doExport(tables: List<TableData>) {
-        val liters = tables.sumOf { t -> t.rows.sumOf { r -> r.liters } }
+             var liters = 0.0
+        for (t in tables) {
+            for (r in t.rows) liters += r.liters
+        }
         val litStr = String.format(Locale.US, "%.1f", liters)
         val b = fileNamePart(carBrand)
         val pl = fileNamePart(carPlate)
