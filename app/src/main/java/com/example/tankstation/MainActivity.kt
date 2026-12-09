@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -66,6 +67,10 @@ class MainActivity : AppCompatActivity() {
     private var dutPosCur = -1
     private var calFieldCur = -1
     private var lastScr = ""
+
+    // Данные машины для имени файла экспорта (только на время экспорта)
+    private var carBrand: String = ""
+    private var carPlate: String = ""
 
     private val C_FG = 0xFFFFFFFF.toInt()
     private val C_WARN_Y = 0xFFFFD600.toInt()
@@ -502,6 +507,8 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Экспорт CSV ----------
 
+    private val plateRegex = Regex("^[АВЕКМНОРСТУХ]{2}[0-9]{4}-[1-7]$")
+
     private fun exportCsv() {
         val st = bt.state.value
         val tables = listOf(st.table1, st.table2).filter { it.rows.isNotEmpty() }
@@ -509,19 +516,74 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Таблицы пусты", Toast.LENGTH_SHORT).show()
             return
         }
+        askBrand(tables)
+    }
+
+    private fun askBrand(tables: List<TableData>) {
+        val et = EditText(this).apply { hint = "Марка машины" }
+        AlertDialog.Builder(this)
+            .setTitle("Марка")
+            .setView(et)
+            .setPositiveButton("ОК") { _, _ ->
+                carBrand = et.text.toString().trim()
+                askPlate(tables)
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun askPlate(tables: List<TableData>) {
+        val et = EditText(this).apply { hint = "АВ1234-7" }
+        AlertDialog.Builder(this)
+            .setTitle("Гос номер")
+            .setView(et)
+            .setPositiveButton("ОК") { _, _ ->
+                val raw = et.text.toString().trim()
+                    .uppercase().replace(" ", "").replace(",", "-")
+                // если ввели без дефиса (АВ12347) — вставим его сами
+                val plate = if (Regex("^[АВЕКМНОРСТУХ]{2}[0-9]{5}$").matches(raw))
+                    raw.substring(0, 6) + "-" + raw.substring(6)
+                else raw
+                if (!plateRegex.matches(plate)) {
+                    Toast.makeText(this,
+                        "Гос номер — формат АВ1234-7 (буквы кириллицей)",
+                        Toast.LENGTH_LONG).show()
+                    askPlate(tables)   // показать окно заново
+                    return@setPositiveButton
+                }
+                carPlate = plate
+                doExport(tables)
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun fileNamePart(s: String): String =
+        s.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().replace(' ', '_')
+
+    private fun doExport(tables: List<TableData>) {
+        val liters = tables.sumOf { t -> t.rows.sumOf { r -> r.liters } }
+        val litStr = String.format(Locale.US, "%.1f", liters)
+        val b = fileNamePart(carBrand)
+        val pl = fileNamePart(carPlate)
+        val stamp = SimpleDateFormat("dd.MM.yy", Locale.US).format(Date())
+        // В файле — только данные: две колонки, без шапок и заголовков
         val sb = StringBuilder()
         for (t in tables) {
-            sb.append(t.title).append('\n')
-            sb.append("raw;liters\n")
             for (r in t.rows) {
                 sb.append(r.raw.toString()).append(';')
                     .append(String.format(Locale.US, "%.2f", r.liters)).append('\n')
             }
-            sb.append('\n')
         }
         try {
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val f = File(cacheDir, "tar_$stamp.csv")
+            val parts = listOfNotNull(
+                b.ifEmpty { null },
+                pl.ifEmpty { null },
+                "${litStr}л",
+                stamp
+            )
+            val name = parts.joinToString("_") + ".csv"
+            val f = File(cacheDir, name)
             f.writeText(sb.toString())
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
             val intent = Intent(Intent.ACTION_SEND)
