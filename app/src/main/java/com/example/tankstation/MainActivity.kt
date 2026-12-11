@@ -507,52 +507,39 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Экспорт CSV ----------
 
-    private val plateRegex = Regex("^[АВЕКМНОРСТУХ]{2}[0-9]{4}-[1-7]$")
-
     private fun exportCsv() {
         val st = bt.state.value
-        val tables = listOf(st.table1, st.table2).filter { it.rows.isNotEmpty() }
-        if (tables.isEmpty()) {
+        if (st.table1.rows.isEmpty() && st.table2.rows.isEmpty()) {
             Toast.makeText(this, "Таблицы пусты", Toast.LENGTH_SHORT).show()
             return
         }
-        askBrand(tables)
+        askBrand(st)
     }
 
-    private fun askBrand(tables: List<TableData>) {
+    private fun askBrand(st: UiState) {
         val et = EditText(this).apply { hint = "Марка машины" }
         AlertDialog.Builder(this)
             .setTitle("Марка")
             .setView(et)
             .setPositiveButton("ОК") { _, _ ->
                 carBrand = et.text.toString().trim()
-                askPlate(tables)
+                askPlate(st)
             }
             .setNegativeButton("Отмена", null)
             .show()
     }
 
-    private fun askPlate(tables: List<TableData>) {
-        val et = EditText(this).apply { hint = "АВ1234-7" }
+    private fun askPlate(st: UiState) {
+        val et = EditText(this).apply { hint = "Гос номер" }
         AlertDialog.Builder(this)
             .setTitle("Гос номер")
             .setView(et)
             .setPositiveButton("ОК") { _, _ ->
-                val raw = et.text.toString().trim()
-                    .uppercase().replace(" ", "").replace(",", "-")
-                // если ввели без дефиса (АВ12347) — вставим его сами
-                val plate = if (Regex("^[АВЕКМНОРСТУХ]{2}[0-9]{5}$").matches(raw))
-                    raw.substring(0, 6) + "-" + raw.substring(6)
-                else raw
-                if (!plateRegex.matches(plate)) {
-                    Toast.makeText(this,
-                        "Гос номер — формат АВ1234-7 (буквы кириллицей)",
-                        Toast.LENGTH_LONG).show()
-                    askPlate(tables)   // показать окно заново
-                    return@setPositiveButton
-                }
+                // любой формат: только чистим для имени файла
+                val plate = et.text.toString().trim()
+                    .uppercase().replace(" ", "")
                 carPlate = plate
-                doExport(tables)
+                doExport(st)
             }
             .setNegativeButton("Отмена", null)
             .show()
@@ -561,28 +548,40 @@ class MainActivity : AppCompatActivity() {
     private fun fileNamePart(s: String): String =
         s.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().replace(' ', '_')
 
-    private fun doExport(tables: List<TableData>) {
-             var liters = 0.0
-        for (t in tables) {
-            for (r in t.rows) liters += r.liters
+    private fun doExport(st: UiState) {
+        val has1 = st.table1.rows.isNotEmpty()
+        val has2 = st.table2.rows.isNotEmpty()
+        // ID такируемого ДУТ — в имя файла перед датой
+        val idPart = when {
+            has1 && has2 -> "ID1-ID2"
+            has2 -> "ID2"
+            else -> "ID1"
         }
+        // Объем бака — последнее (итоговое) значение литров таблицы:
+        // берём ДУТ1, если он пуст — ДУТ2 (не сумму двух таблиц!)
+        val tankTable = if (has1) st.table1 else st.table2
+        val liters = tankTable.rows.last().liters.toDouble()
         val litStr = String.format(Locale.US, "%.1f", liters)
         val b = fileNamePart(carBrand)
         val pl = fileNamePart(carPlate)
         val stamp = SimpleDateFormat("dd.MM.yy", Locale.US).format(Date())
-        // В файле — только данные: две колонки, без шапок и заголовков
+        // В файле — только данные: две колонки, разделитель — пробел
         val sb = StringBuilder()
-        for (t in tables) {
+        val all = ArrayList<TableData>()
+        if (has1) all.add(st.table1)
+        if (has2) all.add(st.table2)
+        for (t in all) {
             for (r in t.rows) {
-                sb.append(r.raw.toString()).append(';')
+                sb.append(r.raw.toString()).append(' ')
                     .append(String.format(Locale.US, "%.2f", r.liters)).append('\n')
             }
         }
         try {
             val parts = listOfNotNull(
+                "${litStr}л",
                 b.ifEmpty { null },
                 pl.ifEmpty { null },
-                "${litStr}л",
+                idPart,
                 stamp
             )
             val name = parts.joinToString("_") + ".csv"
