@@ -8,8 +8,12 @@ import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -57,29 +61,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnConnect: Button
     private lateinit var graph: GraphView
 
-    // Зеркало меню/калибровки — 6 строк
     private lateinit var llMirror: LinearLayout
     private lateinit var tvMrTitle: TextView
     private val tvMr = ArrayList<TextView>(6)
 
-    // Состояние зеркальных экранов для тапов
     private var menuPosCur = -1
     private var dutPosCur = -1
     private var calFieldCur = -1
+    private var langPosCur = -1
     private var lastScr = ""
 
-    // Данные машины для имени файла экспорта (только на время экспорта)
     private var carBrand: String = ""
     private var carPlate: String = ""
 
+    // Палитра станции
     private val C_FG = 0xFFFFFFFF.toInt()
-    private val C_WARN_Y = 0xFFFFD600.toInt()
+    private val C_WARN = 0xFFFFD600.toInt()
     private val C_ALARM_R = 0xFFFF1744.toInt()
     private val C_OK_G = 0xFF00E676.toInt()
     private val C_DIM_G = 0xFF9E9E9E.toInt()
     private val C_ACC = 0xFF00FFFF.toInt()
-    private val C_WARN = C_WARN_Y
-    private val C_OK = C_OK_G
+    private val C_SEL_BG = 0xFF2E2E36.toInt()      // фон выбранной строки, как C_SEL_BG на TFT
+    private val C_ROW_BG = 0xFF101014.toInt()
+
+    private val LANG_NAMES = arrayOf("Русский", "English", "Polski", "Казакша")
 
     private val permLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -115,11 +120,11 @@ class MainActivity : AppCompatActivity() {
         tvMr.add(findViewById(R.id.tvMr4))
         tvMr.add(findViewById(R.id.tvMr5))
 
-        // Тап по строке зеркала = выбор пункта (на всех экранах)
         for (i in 0 until 6) {
             tvMr[i].setOnClickListener { onRowTap(i) }
         }
 
+        applyStationStyle()
         requestPerms()
 
         btnConnect.setOnClickListener {
@@ -156,6 +161,60 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    // ---------- Стиль станции ----------
+
+    private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun applyStationStyle() {
+        val mono = Typeface.MONOSPACE
+        // Все тексты — моноширинный, как на дисплее станции
+        val textIds = listOf(
+            R.id.tvConn, R.id.tvError, R.id.tvState, R.id.tvPause, R.id.tvCur,
+            R.id.tvTotal, R.id.tvVol, R.id.tvD1, R.id.tvD2, R.id.tvTblCount,
+            R.id.tvTable1, R.id.tvTable2, R.id.tvLog,
+            R.id.tvMrTitle, R.id.tvMr0, R.id.tvMr1, R.id.tvMr2,
+            R.id.tvMr3, R.id.tvMr4, R.id.tvMr5
+        )
+        for (id in textIds) {
+            val v = findViewById<TextView>(id) ?: continue
+            v.typeface = mono
+            v.setTextColor(C_FG)
+        }
+        // Кнопки: тёмная заливка, голубая обводка, скругление
+        val btnIds = listOf(
+            R.id.btnConnect, R.id.btnStart, R.id.btnStop, R.id.btnMode,
+            R.id.btnUp, R.id.btnDown, R.id.btnSendTable, R.id.btnWipe,
+            R.id.btnLog, R.id.btnExportCsv
+        )
+        for (id in btnIds) {
+            val b = findViewById<Button>(id) ?: continue
+            b.typeface = mono
+            b.isAllCaps = false
+            val gd = GradientDrawable().apply {
+                cornerRadius = dp(10f).toFloat()
+                setColor(0xFF16161C.toInt())
+                setStroke(dp(1.5f), C_ACC)
+            }
+            b.background = gd
+            b.setTextColor(C_ACC)
+            b.setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+        }
+        // Зеркало: тёмная панель со скруглением
+        val panel = GradientDrawable().apply {
+            cornerRadius = dp(8f).toFloat()
+            setColor(C_ROW_BG)
+            setStroke(dp(1f), 0xFF3A3A44.toInt())
+        }
+        llMirror.background = panel
+        tvMrTitle.typeface = mono
+        for (i in 0 until 6) {
+            tvMr[i].typeface = mono
+            tvMr[i].setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
+            tvMr[i].setBackgroundColor(C_ROW_BG)
+            tvMr[i].textSize = 14f
+        }
+    }
+
     // ---------- Тап по строке зеркала ----------
 
     private fun onRowTap(i: Int) {
@@ -169,17 +228,17 @@ class MainActivity : AppCompatActivity() {
                     if (i > p) {
                         repeat(i - p) { bt.send("MODE"); delay(120) }
                     } else {
-                        bt.send("MODE")   // закрыть меню
+                        bt.send("MODE")
                         delay(200)
-                        bt.send("MODE")   // открыть заново, позиция 0
+                        bt.send("MODE")
                         delay(200)
                         repeat(i) { bt.send("MODE"); delay(120) }
                     }
                 }
             }
             "DUT" -> {
-                if (i == 0) return            // строка 0 — статус, не выбирается
-                val target = i - 1            // строки 1..4 = позиции 0..3
+                if (i == 0) return
+                val target = i - 1
                 val p = dutPosCur
                 if (p < 0) return
                 if (target == p) { bt.send("START"); return }
@@ -188,13 +247,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             "CAL" -> {
-                if (i < 1 || i > 3) return    // строки 1..3 = поля 0..2
+                if (i < 1 || i > 4) return          // строки 1..4 = поля 0..3
                 val target = i - 1
                 val p = calFieldCur
                 if (p < 0) return
                 if (target == p) { bt.send("START"); return }
                 uiScope.launch {
-                    repeat((target - p + 3) % 3) { bt.send("MODE"); delay(120) }
+                    repeat((target - p + 4) % 4) { bt.send("MODE"); delay(120) }
+                }
+            }
+            "LANG" -> {
+                val p = langPosCur
+                if (p < 0 || i > 3) return
+                if (i == p) { bt.send("START"); return }  // повторный тап = применить
+                uiScope.launch {
+                    repeat((i - p + 4) % 4) { bt.send("MODE"); delay(120) }
                 }
             }
         }
@@ -211,6 +278,26 @@ class MainActivity : AppCompatActivity() {
     private fun setMr(i: Int, text: String, color: Int) {
         tvMr[i].text = text
         tvMr[i].setTextColor(color)
+        tvMr[i].setBackgroundColor(C_ROW_BG)
+    }
+
+    // Строка в стиле дисплея: курсор на сером фоне, метка белым, значение зелёным
+    private fun setMrRow(i: Int, cursor: Boolean, label: String, value: String? = null,
+                         valueColor: Int = C_OK_G) {
+        val sb = SpannableStringBuilder()
+        sb.append(if (cursor) "> " else "  ")
+        val ls = sb.length
+        sb.append(label)
+        sb.setSpan(ForegroundColorSpan(if (cursor) C_WARN else C_FG), ls, sb.length, 0)
+        if (value != null) {
+            sb.append(" ")
+            val vs = sb.length
+            sb.append(value)
+            sb.setSpan(ForegroundColorSpan(valueColor), vs, sb.length, 0)
+        }
+        tvMr[i].text = sb
+        tvMr[i].setTextColor(C_FG)
+        tvMr[i].setBackgroundColor(if (cursor) C_SEL_BG else C_ROW_BG)
     }
 
     private fun tempStr(t: Int): String = (if (t >= 0) "+" else "") + t.toString()
@@ -222,12 +309,12 @@ class MainActivity : AppCompatActivity() {
         when (lastScr) {
             "MAIN" -> {
                 llMirror.visibility = View.INVISIBLE
-                menuPosCur = -1; dutPosCur = -1; calFieldCur = -1
+                menuPosCur = -1; dutPosCur = -1; calFieldCur = -1; langPosCur = -1
             }
 
             "MENU" -> {
                 val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
-                menuPosCur = pos; dutPosCur = -1; calFieldCur = -1
+                menuPosCur = pos; dutPosCur = -1; calFieldCur = -1; langPosCur = -1
                 val dose = p.getOrNull(3) ?: "10.0"
                 val pause = p.getOrNull(4) ?: "10.0"
                 val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
@@ -235,24 +322,18 @@ class MainActivity : AppCompatActivity() {
                 showMirror("МЕНЮ", C_ACC)
                 val purgeName = if (purge == 2) "РАБ" else if (purge == 1) "ЖДЁТ" else "ВЫКЛ"
                 val dutName = when (dutm) { 0 -> "ID1"; 1 -> "ID2"; else -> "ID1+ID2" }
-                val items = arrayOf(
-                    "Доза:    $dose л",
-                    "Пауза:   $pause с",
-                    "Откачка: $purgeName",
-                    "ДУТ:     $dutName",
-                    "Калибровка ДУТ >",
-                    "Калибровка счёт. >"
-                )
-                for (i in items.indices) {
-                    val sel = (i == pos)
-                    setMr(i, (if (sel) "> " else "  ") + items[i],
-                          if (sel) C_WARN else C_FG)
-                }
+                setMrRow(0, pos == 0, "Доза:", "$dose л")
+                setMrRow(1, pos == 1, "Пауза:", "$pause с")
+                setMrRow(2, pos == 2, "Откачка:", purgeName,
+                         if (purge == 2) C_OK_G else C_OK_G)
+                setMrRow(3, pos == 3, "ДУТ:", dutName)
+                setMrRow(4, pos == 4, "Калибровка ДУТ", ">", C_DIM_G)
+                setMrRow(5, pos == 5, "Калибровка счёт.", ">", C_DIM_G)
             }
 
             "CAL" -> {
                 val field = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
-                calFieldCur = field; menuPosCur = -1; dutPosCur = -1
+                calFieldCur = field; menuPosCur = -1; dutPosCur = -1; langPosCur = -1
                 val pouring = (p.getOrNull(3) ?: "0") == "1"
                 val calPause = (p.getOrNull(4) ?: "0") == "1"
                 val refVol = p.getOrNull(5) ?: "1.0"
@@ -266,24 +347,21 @@ class MainActivity : AppCompatActivity() {
                     else -> "СТОП"
                 }
                 showMirror(title, C_ACC)
-                setMr(0, (if (field == 0) "> " else "  ") + "Объём: $refVol л",
-                      if (field == 0) C_WARN else C_FG)
-                setMr(1, (if (field == 1) "> " else "  ") + "Имп/л: $pp",
-                      if (field == 1) C_WARN else C_FG)
-                setMr(2, (if (field == 2) "> " else "  ") + "Пауза: $pauseSec с",
-                      if (field == 2) C_WARN else C_FG)
-                if (calPause) setMr(3, "Авария через: $leftS с", C_WARN)
-                else setMr(3, "Имп: $imp", C_DIM_G)
-                setMr(4, if (calPause) "СТАРТ-продолжить СТОП-конец"
-                         else "СТАРТ-пролив  МОДА-далее", C_DIM_G)
-                setMr(5, "", C_FG)
+                setMrRow(0, field == 0, "Объём:", "$refVol л")
+                setMrRow(1, field == 1, "Имп/л:", pp)
+                setMrRow(2, field == 2, "Пауза:", "$pauseSec с")
+                setMrRow(3, field == 3, "Сохранить", null, C_OK_G)
+                if (calPause) setMr(4, "  Авария через: $leftS с", C_WARN)
+                else setMr(4, "  Имп: $imp", C_DIM_G)
+                setMr(5, if (calPause) "  СТАРТ-продолжить  СТОП-конец"
+                         else "  СТАРТ-пролив  МОДА-поле", C_DIM_G)
             }
 
             "DUT" -> {
                 val st = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
                 val pos = (p.getOrNull(3) ?: "0").toIntOrNull() ?: 0
                 dutPosCur = if (st == 0) pos else -1
-                menuPosCur = -1; calFieldCur = -1
+                menuPosCur = -1; calFieldCur = -1; langPosCur = -1
                 val editId = (p.getOrNull(4) ?: "1").toIntOrNull() ?: 1
                 val addr = (p.getOrNull(5) ?: "1").toIntOrNull() ?: 1
                 val scode = (p.getOrNull(6) ?: "3").toIntOrNull() ?: 3
@@ -312,50 +390,46 @@ class MainActivity : AppCompatActivity() {
                             else -> "ERR ID$addr нет связи"
                         }
                         setMr(0, status, C_ALARM_R)
-                        setMr(1, (if (pos == 0) "> " else "  ") + "ID: $editId  (ДУТ=$addr)",
-                              if (pos == 0) C_WARN else C_FG)
-                        setMr(2, (if (pos == 1) "> " else "  ") + "Уср: $preset$avgTxt",
-                              if (pos == 1) C_WARN else C_FG)
-                        setMr(3, (if (pos == 2) "> " else "  ") + "Калибр. с топливом",
-                              if (pos == 2) C_WARN else C_FG)
-                        setMr(4, (if (pos == 3) "> " else "  ") + "Калибр. без топлива",
-                              if (pos == 3) C_WARN else C_FG)
+                        setMrRow(1, pos == 0, "ID:", "$editId  (ДУТ=$addr)")
+                        setMrRow(2, pos == 1, "Уср:", "$preset$avgTxt")
+                        setMrRow(3, pos == 2, "Калибр. с топливом", null)
+                        setMrRow(4, pos == 3, "Калибр. без топлива", null)
                     }
                     1 -> {
                         showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
-                        setMr(0, "НАПОЛНИТЕ ДАТЧИК", C_WARN)
-                        setMr(1, if (fresh) "F = $freq Гц" else "F = ждём...",
-                              if (fresh) C_OK else C_ALARM_R)
-                        setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(0, "  НАПОЛНИТЕ ДАТЧИК", C_WARN)
+                        setMr(1, if (fresh) "  F = $freq Гц" else "  F = ждём...",
+                              if (fresh) C_OK_G else C_ALARM_R)
+                        setMr(2, "  СТАРТ=да  СТОП=отмена", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     2 -> {
                         showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
-                        setMr(0, "ОПУСТОШИТЕ ДАТЧИК", C_WARN)
-                        setMr(1, if (fresh) "F = $freq Гц" else "F = ждём...",
-                              if (fresh) C_OK else C_ALARM_R)
-                        setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(0, "  ОПУСТОШИТЕ ДАТЧИК", C_WARN)
+                        setMr(1, if (fresh) "  F = $freq Гц" else "  F = ждём...",
+                              if (fresh) C_OK_G else C_ALARM_R)
+                        setMr(2, "  СТАРТ=да  СТОП=отмена", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     4 -> {
                         showMirror("КАЛИБРОВКА БЕЗ ТОПЛИВА", C_ACC)
-                        setMr(0, "Датчик пуст?", C_WARN)
-                        setMr(1, if (fresh) "F0 = $freq Гц" else "F0 = ждём...",
-                              if (fresh) C_OK else C_ALARM_R)
-                        setMr(2, "СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(0, "  Датчик пуст?", C_WARN)
+                        setMr(1, if (fresh) "  F0 = $freq Гц" else "  F0 = ждём...",
+                              if (fresh) C_OK_G else C_ALARM_R)
+                        setMr(2, "  СТАРТ=да  СТОП=отмена", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     else -> {
                         showMirror("КАЛИБРОВКА ДУТ", C_ACC)
                         val ok = (result == 0)
-                        setMr(0, if (ok) "F_min ЗАПИСАН" else "F_min ОШИБКА",
-                              if (ok) C_OK else C_ALARM_R)
-                        setMr(1, if (ok) "F_max ЗАПИСАН" else "F_max ОШИБКА",
-                              if (ok) C_OK else C_ALARM_R)
-                        setMr(2, "СТАРТ-повтор СТОП-выход", C_DIM_G)
+                        setMr(0, if (ok) "  F_min ЗАПИСАН" else "  F_min ОШИБКА",
+                              if (ok) C_OK_G else C_ALARM_R)
+                        setMr(1, if (ok) "  F_max ЗАПИСАН" else "  F_max ОШИБКА",
+                              if (ok) C_OK_G else C_ALARM_R)
+                        setMr(2, "  СТАРТ-повтор  СТОП-выход", C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
@@ -363,12 +437,24 @@ class MainActivity : AppCompatActivity() {
                 setMr(5, "", C_FG)
             }
 
+            "LANG" -> {
+                val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                langPosCur = pos
+                menuPosCur = -1; dutPosCur = -1; calFieldCur = -1
+                showMirror("ЯЗЫК", C_ACC)
+                for (i in LANG_NAMES.indices) {
+                    setMrRow(i, i == pos, LANG_NAMES[i], if (i == pos) "*" else null)
+                }
+                setMr(4, "", C_FG)
+                setMr(5, "  СТАРТ-выбрать  СТОП-выход", C_DIM_G)
+            }
+
             "ALARM" -> {
                 showMirror("АВАРИЯ!", C_ALARM_R)
-                setMr(0, "НЕТ ИМПУЛЬСОВ", C_FG)
-                setMr(1, "ВВЕРХ = БЫСТРО", C_OK_G)
-                setMr(2, "ВНИЗ = МЕДЛЕННО", C_OK_G)
-                setMr(3, "СТОП = ОТМЕНА", C_WARN)
+                setMr(0, "  НЕТ ИМПУЛЬСОВ", C_FG)
+                setMr(1, "  ВВЕРХ = БЫСТРО", C_OK_G)
+                setMr(2, "  ВНИЗ = МЕДЛЕННО", C_OK_G)
+                setMr(3, "  СТОП = ОТМЕНА", C_WARN)
                 setMr(4, "", C_FG)
                 setMr(5, "", C_FG)
             }
@@ -387,6 +473,7 @@ class MainActivity : AppCompatActivity() {
         }
         tvConn.setTextColor(if (st.btConnected) C_OK_G else C_DIM_G)
         btnConnect.text = if (st.btConnected) "Отключить" else "Подключить"
+        tvError.setTextColor(C_ALARM_R)
         tvError.text = st.lastError ?: ""
 
         renderTable(st.table1, tvTable1)
@@ -396,6 +483,7 @@ class MainActivity : AppCompatActivity() {
         graph.data2 = st.table2.rows
         graph.invalidate()
 
+        tvLog.setTextColor(C_DIM_G)
         tvLog.text = if (st.log.isEmpty()) "" else st.log.joinToString("\n")
     }
 
@@ -426,6 +514,7 @@ class MainActivity : AppCompatActivity() {
         tvState.setTextColor(statusColor(mode))
         tvPause.text = if (pr >= 0) "Пауза: $pr с" else "Пауза: —"
         tvCur.text = "Тек. доза: $cur л"
+        tvCur.setTextColor(C_ACC)
         tvTotal.text = "Сумма: $total л"
         tvVol.text = "V = $v л"
         tvD1.text = "ДУТ1: $d1"
@@ -458,7 +547,7 @@ class MainActivity : AppCompatActivity() {
         m.startsWith("ALARM") -> C_ALARM_R
         m == "RUN_FAST" -> C_OK_G
         m == "PAUSE_TIMER" || m == "PAUSED_DOSE" || m == "PAUSED_TIMER" ||
-                m == "CALIB" || m == "CAL_PAUSE" || m == "RUN_SLOW" -> C_WARN_Y
+                m == "CALIB" || m == "CAL_PAUSE" || m == "RUN_SLOW" -> C_WARN
         m == "COAST" -> C_ACC
         else -> C_DIM_G
     }
@@ -535,7 +624,6 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Гос номер")
             .setView(et)
             .setPositiveButton("ОК") { _, _ ->
-                // любой формат: только чистим для имени файла
                 val plate = et.text.toString().trim()
                     .uppercase().replace(" ", "")
                 carPlate = plate
@@ -551,21 +639,17 @@ class MainActivity : AppCompatActivity() {
     private fun doExport(st: UiState) {
         val has1 = st.table1.rows.isNotEmpty()
         val has2 = st.table2.rows.isNotEmpty()
-        // ID такируемого ДУТ — в имя файла перед датой
         val idPart = when {
             has1 && has2 -> "ID1-ID2"
             has2 -> "ID2"
             else -> "ID1"
         }
-        // Объем бака — последнее (итоговое) значение литров таблицы:
-        // берём ДУТ1, если он пуст — ДУТ2 (не сумму двух таблиц!)
         val tankTable = if (has1) st.table1 else st.table2
         val liters = tankTable.rows.last().liters.toDouble()
         val litStr = String.format(Locale.US, "%.1f", liters)
         val b = fileNamePart(carBrand)
         val pl = fileNamePart(carPlate)
         val stamp = SimpleDateFormat("dd.MM.yy", Locale.US).format(Date())
-        // В файле — только данные: две колонки, разделитель — пробел
         val sb = StringBuilder()
         val all = ArrayList<TableData>()
         if (has1) all.add(st.table1)
@@ -676,7 +760,7 @@ class GraphView @JvmOverloads constructor(
                 canvas.drawCircle(fx(r.raw), fy(r.liters), 4.5f, dot)
             }
         }
-        drawSeries(data1, p1, pDot1)   // ДУТ1 — голубой
-        drawSeries(data2, p2, pDot2)   // ДУТ2 — жёлтый
+        drawSeries(data1, p1, pDot1)
+        drawSeries(data2, p2, pDot2)
     }
 }
