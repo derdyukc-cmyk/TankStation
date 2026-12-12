@@ -40,6 +40,115 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// ================== Переводы интерфейса приложения ==================
+// Язык синхронизируется со станцией: ST,...,lg=N и SC,LANG,pos,cur
+object L {
+    var lang = 0
+    private val m = mapOf(
+        "connect" to arrayOf("Подключить", "Connect", "Polacz", "Косу"),
+        "disconnect" to arrayOf("Отключить", "Disconnect", "Rozlacz", "Ажырату"),
+        "start" to arrayOf("СТАРТ", "START", "START", "СТАРТ"),
+        "stop" to arrayOf("СТОП", "STOP", "STOP", "СТОП"),
+        "menu" to arrayOf("МЕНЮ", "MENU", "MENU", "МЕЗІР"),
+        "send" to arrayOf("Выгрузить таблицу (BT)", "Send table (BT)", "Wyslij tab. (BT)", "Кесте жiber (BT)"),
+        "export" to arrayOf("Экспорт CSV", "Export CSV", "Eksport CSV", "CSV экспорт"),
+        "wipe" to arrayOf("Очистить таблицу", "Wipe table", "Wyczysc tab.", "Кестені тазалау"),
+        "log" to arrayOf("Журнал", "Log", "Dziennik", "Журнал"),
+        "mode_lbl" to arrayOf("Режим:", "Mode:", "Tryb:", "Режим:"),
+        "pause_lbl" to arrayOf("Пауза:", "Pause:", "Pauza:", "Куту:"),
+        "curdose" to arrayOf("Тек. доза:", "Dose:", "Dawka:", "Доза:"),
+        "sum" toArrayOf("Сумма:", "Total:", "Suma:", "Барлыгы:") as Any, // placeholder replaced below
+        "dut1" to arrayOf("ДУТ1:", "FSL1:", "Czuj1:", "ДУТ1:"),
+        "dut2" to arrayOf("ДУТ2:", "FSL2:", "Czuj2:", "ДУТ2:"),
+        "points" to arrayOf("Точек:", "Points:", "Punktow:", "Нуктелер:"),
+        "lit" to arrayOf("л", "L", "l", "л"),
+        "sec" to arrayOf("с", "s", "s", "с"),
+        "m_dose" to arrayOf("Доза:", "Dose:", "Dawka:", "Доза:"),
+        "m_pause" to arrayOf("Пауза:", "Pause:", "Pauza:", "Куту:"),
+        "m_purge" to arrayOf("Откачка:", "Purge:", "Odsysanie:", "Сору:"),
+        "m_dut" to arrayOf("ДУТ:", "FSL:", "Czujnik:", "ДУТ:"),
+        "m_cdut" to arrayOf("Калибровка ДУТ", "FSL calibr.", "Kalibracja czuj.", "ДУТ калибрлеу"),
+        "m_ccnt" to arrayOf("Калибровка счёт.", "Counter calibr.", "Kalibr. licznika", "Санагыш калибр."),
+        "run" to arrayOf("РАБ", "RUN", "PRACA", "ЖУМЫС"),
+        "wait" to arrayOf("ЖДЁТ", "WAIT", "CZEKA", "КУТУ"),
+        "off" to arrayOf("ВЫКЛ", "OFF", "WYLACZ", "ОШИРУЛИ"),
+        "t_cal" to arrayOf("КАЛИБРОВКА", "CALIBRATION", "KALIBRACJA", "КАЛИБРЛЕУ"),
+        "t_stop" to arrayOf("СТОП", "STOP", "STOP", "СТОП"),
+        "t_pour" to arrayOf("ПРОЛИВ", "POUR", "LANIE", "КУЮ"),
+        "t_pause" to arrayOf("ПАУЗА", "PAUSE", "PAUZA", "КУТУ"),
+        "t_dut" to arrayOf("КАЛИБРОВКА ДУТ", "FSL CALIBRATION", "KALIBR. CZUJNIKA", "ДУТ КАЛИБРЛЕУ"),
+        "t_calf" to arrayOf("КАЛИБРОВКА С ТОПЛИВОМ", "CALIB WITH FUEL", "KALIBR. Z PALIWEM", "КАЛИБР. ЖАНАРМЕН"),
+        "t_calnf" to arrayOf("КАЛИБРОВКА БЕЗ ТОПЛИВА", "CALIB NO FUEL", "KALIBR. BEZ PAL.", "КАЛИБР. ЖАНАРСЫЗ"),
+        "t_lang" to arrayOf("ЯЗЫК", "LANGUAGE", "JEZYK", "ТИЛ"),
+        "t_alarm" to arrayOf("АВАРИЯ!", "ALARM!", "ALARM!", "ДАГДАРЫС!"),
+        "c_vol" to arrayOf("Объём:", "Vol:", "Objet:", "Колем:"),
+        "c_ipl" to arrayOf("Имп/л:", "Imp/l:", "Imp/l:", "Имп/л:"),
+        "c_pause" to arrayOf("Пауза:", "Pause:", "Pauza:", "Куту:"),
+        "c_save" to arrayOf("Сохранить", "Save", "Zapisz", "Сактау"),
+        "c_alarmin" to arrayOf("Авария через: %s с", "Alarm in: %s s", "Alarm za: %s s", "Дагдарыс: %s с"),
+        "c_imp" to arrayOf("Имп: %s", "Imp: %s", "Imp: %s", "Имп: %s"),
+        "h_resume" to arrayOf("СТАРТ-продолжить  СТОП-конец", "START-resume  STOP-end", "START-contin  STOP-koniec", "СТАРТ-жалг.  СТОП-аяк"),
+        "h_field" to arrayOf("СТАРТ-пролив  МОДА-поле", "START-pour  MODE-field", "START-lanie  MODA-pole", "СТАРТ-кую  МОДА-парам"),
+        "d_id" to arrayOf("ID:", "ID:", "ID:", "ID:"),
+        "d_avg" to arrayOf("Уср:", "Avg:", "Usr:", "Орт:"),
+        "d_cf" to arrayOf("Калибр. с топливом", "Calib. with fuel", "Kalibr. z paliwem", "Калибр. жанармен"),
+        "d_cnf" to arrayOf("Калибр. без топлива", "Calib. no fuel", "Kalibr. bez pal.", "Калибр. жанарсыз"),
+        "d_fill" to arrayOf("НАПОЛНИТЕ ДАТЧИК", "FILL SENSOR", "NAPELNIJ CZUJNIK", "СЕНСОР ТОЛДЫРУ"),
+        "d_empty" to arrayOf("ОПУСТОШИТЕ ДАТЧИК", "EMPTY SENSOR", "OPROZNIJ CZUJNIK", "СЕНСОР БОСАТУ"),
+        "d_q" to arrayOf("Датчик пуст?", "Sensor empty?", "Czujnik pusty?", "Сенсор бос па?"),
+        "d_wait" to arrayOf("F = ждём...", "F = wait...", "F = czekam...", "F = кутем."),
+        "d_saved" to arrayOf("%s ЗАПИСАН", "%s SAVED", "%s ZAPIS.", "%s ЖАЗЫЛДЫ"),
+        "d_err" to arrayOf("%s ОШИБКА", "%s ERROR", "%s BLAD", "%s КАТЕ"),
+        "d_retry" to arrayOf("СТАРТ-повтор  СТОП-выход", "START-retry  STOP-exit", "START-ponow  STOP-wyjsc", "СТАРТ-кайта  СТОП-шиг"),
+        "d_yesno" to arrayOf("СТАРТ=да  СТОП=отмена", "START=yes  STOP=cancel", "START=tak  STOP=anuluj", "СТАРТ=иа  СТОП=жок"),
+        "d_conflict" to arrayOf("конфликт адресов", "addr conflict", "konflikt adr.", "адр. конфликт"),
+        "d_nolink" to arrayOf("нет связи", "no link", "brak lacza", "байл. жок"),
+        "a_nopulse" to arrayOf("НЕТ ИМПУЛЬСОВ", "NO PULSES", "BRAK IMPULSOW", "ИМПУЛЬС ЖОК"),
+        "a_up" to arrayOf("ВВЕРХ = БЫСТРО", "UP = FAST", "GORA = SZYBKO", "ЖОГАРЫ = ЖЫЛДАМ"),
+        "a_down" to arrayOf("ВНИЗ = МЕДЛЕННО", "DOWN = SLOW", "DOL = WOLNO", "ТОМЕН = БАЯУ"),
+        "a_stop" to arrayOf("СТОП = ОТМЕНА", "STOP = CANCEL", "STOP = ANULUJ", "СТОП = БОЛД."),
+        "h_lang" to arrayOf("СТАРТ-выбрать  СТОП-выход", "START-sel  STOP-exit", "START-wyb  STOP-wyj", "СТАРТ-танда  СТОП-шиг"),
+        // статусы
+        "st_IDLE" to arrayOf("ГОТОВ", "READY", "GOTOWY", "ДАЙЫН"),
+        "st_RUN_FAST" to arrayOf("БЫСТРО", "FAST", "SZYBKO", "ЖЫЛДАМ"),
+        "st_RUN_SLOW" to arrayOf("МЕДЛЕННО", "SLOW", "WOLNO", "БАЯУ"),
+        "st_COAST" to arrayOf("ХВОСТ", "TAIL", "KONC.", "СОН"),
+        "st_PAUSE_TIMER" to arrayOf("ПАУЗА", "PAUSE", "PAUZA", "КУТУ"),
+        "st_PAUSED_DOSE" to arrayOf("ПАУЗА ДОЗЫ", "DOSE PAUSE", "PAUZA DAWKI", "ДОЗА КУТУ"),
+        "st_PAUSED_TIMER" to arrayOf("ПАУЗА ОТСЧ.", "TIMER PAUSE", "PAUZA ODL.", "САНАУ КУТУ"),
+        "st_TOPUP" to arrayOf("ДОЛИВ", "TOPUP", "DOLEW", "КУЮ"),
+        "st_POUR" to arrayOf("ПРОЛИВ", "POUR", "LANIE", "КУЮ"),
+        "st_CALIB" to arrayOf("КАЛИБРОВКА", "CALIBRATION", "KALIBRACJA", "КАЛИБРЛЕУ"),
+        "st_CAL_PAUSE" to arrayOf("КАЛ. ПАУЗА", "CAL. PAUSE", "KALIBR. PAUZA", "КАЛИБР. КУТУ"),
+        "st_CALIB_DUT" to arrayOf("КАЛ. ДУТ", "FSL CAL.", "KALIBR. CZUJ.", "ДУТ КАЛИБР."),
+        "st_PURGE" to arrayOf("ПРОДУВКА", "PURGE", "PRZEPYW.", "СОРУ"),
+        "st_PURGE_WAIT" to arrayOf("ПРОДУВКА ОЖИД.", "PURGE WAIT", "CZEKA PRZEP.", "СОРУ КУТУ"),
+        "st_WAIT_POINT" to arrayOf("ОЖИД. ТОЧКИ", "WAIT POINT", "CZEKA PUNKT", "НУКТЕ КУТУ"),
+        "st_ALARM_DOSE" to arrayOf("АВАРИЯ!", "ALARM!", "ALARM!", "ДАГДАРЫС!"),
+        "st_ALARM_CAL" to arrayOf("АВАРИЯ КАЛ.", "CALIB ALARM", "ALARM KALIBR.", "КАЛИБР. ДАГДАРЫС"),
+        // диалоги
+        "dlg_empty" to arrayOf("Таблицы пусты", "Tables empty", "Tabele puste", "Кестелер бос"),
+        "dlg_err" to arrayOf("Ошибка экспорта: %s", "Export error: %s", "Blad eksportu: %s", "Экспорт катесі: %s"),
+        "dlg_brand_t" to arrayOf("Марка", "Brand", "Marka", "Марка"),
+        "dlg_brand_h" to arrayOf("Марка машины", "Car brand", "Marka auta", "Козді маркасы"),
+        "dlg_plate_t" to arrayOf("Гос номер", "Plate No.", "Nr tablicy", "Мемл. номер"),
+        "dlg_plate_h" to arrayOf("Гос номер", "Plate No.", "Nr tablicy", "Мемл. номер"),
+        "dlg_ok" to arrayOf("ОК", "OK", "OK", "ОК"),
+        "dlg_cancel" to arrayOf("Отмена", "Cancel", "Anuluj", "Болдырмау"),
+        "dlg_pick" to arrayOf("Выберите модуль", "Select module", "Wybierz modul", "Модуль танданыз"),
+        "dlg_close" to arrayOf("Закрыть", "Close", "Zamknij", "Жабу"),
+        "dlg_nodev" to arrayOf("Устройств нет — подождите 15–20 с (идёт скан)", "No devices — wait 15-20 s (scanning)", "Brak urzadzen — czekaj 15-20 s", "Курылгы жок — 15-20 с кут"),
+        "conn_on" to arrayOf("Подключено: %s", "Connected: %s", "Polaczono: %s", "Косылды: %s"),
+        "conn_recon" to arrayOf("Переподключение...", "Reconnecting...", "Ponowne laczenie...", "Кайта косылуда..."),
+        "conn_off" to arrayOf("Не подключено", "Not connected", "Nie polaczono", "Косылмаган")
+    )
+    fun s(key: String, vararg args: Any): String {
+        val a = m[key] ?: return key
+        val raw = a[L.lang.coerceIn(0, 3)]
+        return if (args.isEmpty()) raw else String.format(Locale.US, raw, *args)
+    }
+}
+
 class MainActivity : AppCompatActivity() {
 
     private lateinit var bt: BtService
@@ -74,14 +183,13 @@ class MainActivity : AppCompatActivity() {
     private var carBrand: String = ""
     private var carPlate: String = ""
 
-    // Палитра станции
     private val C_FG = 0xFFFFFFFF.toInt()
     private val C_WARN = 0xFFFFD600.toInt()
     private val C_ALARM_R = 0xFFFF1744.toInt()
     private val C_OK_G = 0xFF00E676.toInt()
     private val C_DIM_G = 0xFF9E9E9E.toInt()
     private val C_ACC = 0xFF00FFFF.toInt()
-    private val C_SEL_BG = 0xFF2E2E36.toInt()      // фон выбранной строки, как C_SEL_BG на TFT
+    private val C_SEL_BG = 0xFF2E2E36.toInt()
     private val C_ROW_BG = 0xFF101014.toInt()
 
     private val LANG_NAMES = arrayOf("Русский", "English", "Polski", "Казакша")
@@ -161,13 +269,12 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    // ---------- Стиль станции ----------
+    // ---------- Стиль и переводы ----------
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun applyStationStyle() {
         val mono = Typeface.MONOSPACE
-        // Все тексты — моноширинный, как на дисплее станции
         val textIds = listOf(
             R.id.tvConn, R.id.tvError, R.id.tvState, R.id.tvPause, R.id.tvCur,
             R.id.tvTotal, R.id.tvVol, R.id.tvD1, R.id.tvD2, R.id.tvTblCount,
@@ -180,7 +287,6 @@ class MainActivity : AppCompatActivity() {
             v.typeface = mono
             v.setTextColor(C_FG)
         }
-        // Кнопки: тёмная заливка, голубая обводка, скругление
         val btnIds = listOf(
             R.id.btnConnect, R.id.btnStart, R.id.btnStop, R.id.btnMode,
             R.id.btnUp, R.id.btnDown, R.id.btnSendTable, R.id.btnWipe,
@@ -197,9 +303,10 @@ class MainActivity : AppCompatActivity() {
             }
             b.background = gd
             b.setTextColor(C_ACC)
-            b.setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+            b.setPadding(dp(10f), dp(6f), dp(10f), dp(6f))
         }
-        // Зеркало: тёмная панель со скруглением
+        applyLangTexts()
+
         val panel = GradientDrawable().apply {
             cornerRadius = dp(8f).toFloat()
             setColor(C_ROW_BG)
@@ -207,12 +314,29 @@ class MainActivity : AppCompatActivity() {
         }
         llMirror.background = panel
         tvMrTitle.typeface = mono
+        tvMrTitle.textSize = 14f
         for (i in 0 until 6) {
             tvMr[i].typeface = mono
-            tvMr[i].setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
+            tvMr[i].textSize = 12f                 // компактнее — 6 строк влезают
+            tvMr[i].includeFontPadding = false
+            tvMr[i].setPadding(dp(8f), dp(2f), dp(8f), dp(2f))
             tvMr[i].setBackgroundColor(C_ROW_BG)
-            tvMr[i].textSize = 14f
         }
+    }
+
+    // Тексты кнопок и заголовков — на текущем языке
+    private fun applyLangTexts() {
+        btnConnect.text = L.s(if (bt.state.value.btConnected) "disconnect" else "connect")
+        findViewById<Button>(R.id.btnStart).text = L.s("start")
+        findViewById<Button>(R.id.btnStop).text = L.s("stop")
+        findViewById<Button>(R.id.btnMode).text = L.s("menu")
+        findViewById<Button>(R.id.btnSendTable).text = L.s("send")
+        findViewById<Button>(R.id.btnExportCsv).text = L.s("export")
+        findViewById<Button>(R.id.btnWipe).text = L.s("wipe")
+        findViewById<Button>(R.id.btnLog).text = L.s("log")
+        // стрелки оставляем символами
+        findViewById<Button>(R.id.btnUp).text = "←"
+        findViewById<Button>(R.id.btnDown).text = "→"
     }
 
     // ---------- Тап по строке зеркала ----------
@@ -247,7 +371,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             "CAL" -> {
-                if (i < 1 || i > 4) return          // строки 1..4 = поля 0..3
+                if (i < 1 || i > 4) return
                 val target = i - 1
                 val p = calFieldCur
                 if (p < 0) return
@@ -259,7 +383,7 @@ class MainActivity : AppCompatActivity() {
             "LANG" -> {
                 val p = langPosCur
                 if (p < 0 || i > 3) return
-                if (i == p) { bt.send("START"); return }  // повторный тап = применить
+                if (i == p) { bt.send("START"); return }
                 uiScope.launch {
                     repeat((i - p + 4) % 4) { bt.send("MODE"); delay(120) }
                 }
@@ -281,7 +405,6 @@ class MainActivity : AppCompatActivity() {
         tvMr[i].setBackgroundColor(C_ROW_BG)
     }
 
-    // Строка в стиле дисплея: курсор на сером фоне, метка белым, значение зелёным
     private fun setMrRow(i: Int, cursor: Boolean, label: String, value: String? = null,
                          valueColor: Int = C_OK_G) {
         val sb = SpannableStringBuilder()
@@ -319,16 +442,15 @@ class MainActivity : AppCompatActivity() {
                 val pause = p.getOrNull(4) ?: "10.0"
                 val purge = (p.getOrNull(5) ?: "0").toIntOrNull() ?: 0
                 val dutm = (p.getOrNull(6) ?: "0").toIntOrNull() ?: 0
-                showMirror("МЕНЮ", C_ACC)
-                val purgeName = if (purge == 2) "РАБ" else if (purge == 1) "ЖДЁТ" else "ВЫКЛ"
+                showMirror(L.s("menu"), C_ACC)
+                val purgeName = if (purge == 2) L.s("run") else if (purge == 1) L.s("wait") else L.s("off")
                 val dutName = when (dutm) { 0 -> "ID1"; 1 -> "ID2"; else -> "ID1+ID2" }
-                setMrRow(0, pos == 0, "Доза:", "$dose л")
-                setMrRow(1, pos == 1, "Пауза:", "$pause с")
-                setMrRow(2, pos == 2, "Откачка:", purgeName,
-                         if (purge == 2) C_OK_G else C_OK_G)
-                setMrRow(3, pos == 3, "ДУТ:", dutName)
-                setMrRow(4, pos == 4, "Калибровка ДУТ", ">", C_DIM_G)
-                setMrRow(5, pos == 5, "Калибровка счёт.", ">", C_DIM_G)
+                setMrRow(0, pos == 0, L.s("m_dose"), "$dose ${L.s("lit")}")
+                setMrRow(1, pos == 1, L.s("m_pause"), "$pause ${L.s("sec")}")
+                setMrRow(2, pos == 2, L.s("m_purge"), purgeName)
+                setMrRow(3, pos == 3, L.s("m_dut"), dutName)
+                setMrRow(4, pos == 4, L.s("m_cdut"), ">", C_DIM_G)
+                setMrRow(5, pos == 5, L.s("m_ccnt"), ">", C_DIM_G)
             }
 
             "CAL" -> {
@@ -341,20 +463,19 @@ class MainActivity : AppCompatActivity() {
                 val pauseSec = p.getOrNull(7) ?: "30"
                 val imp = p.getOrNull(8) ?: "0"
                 val leftS = p.getOrNull(9) ?: "0"
-                val title = "КАЛИБРОВКА " + when {
-                    calPause -> "ПАУЗА"
-                    pouring -> "ПРОЛИВ"
-                    else -> "СТОП"
+                val title = L.s("t_cal") + " " + when {
+                    calPause -> L.s("t_pause")
+                    pouring -> L.s("t_pour")
+                    else -> L.s("t_stop")
                 }
                 showMirror(title, C_ACC)
-                setMrRow(0, field == 0, "Объём:", "$refVol л")
-                setMrRow(1, field == 1, "Имп/л:", pp)
-                setMrRow(2, field == 2, "Пауза:", "$pauseSec с")
-                setMrRow(3, field == 3, "Сохранить", null, C_OK_G)
-                if (calPause) setMr(4, "  Авария через: $leftS с", C_WARN)
-                else setMr(4, "  Имп: $imp", C_DIM_G)
-                setMr(5, if (calPause) "  СТАРТ-продолжить  СТОП-конец"
-                         else "  СТАРТ-пролив  МОДА-поле", C_DIM_G)
+                setMrRow(0, field == 0, L.s("c_vol"), "$refVol ${L.s("lit")}")
+                setMrRow(1, field == 1, L.s("c_ipl"), pp)
+                setMrRow(2, field == 2, L.s("c_pause"), "$pauseSec ${L.s("sec")}")
+                setMrRow(3, field == 3, L.s("c_save"), null)
+                if (calPause) setMr(4, "  " + L.s("c_alarmin", leftS), C_WARN)
+                else setMr(4, "  " + L.s("c_imp", imp), C_DIM_G)
+                setMr(5, "  " + if (calPause) L.s("h_resume") else L.s("h_field"), C_DIM_G)
             }
 
             "DUT" -> {
@@ -377,59 +498,60 @@ class MainActivity : AppCompatActivity() {
                 val presetNames = arrayOf("SMA 3с", "SMA 5с", "SMA 10с", "EMA 5с", "EMA 10с", "EMA 20с")
                 val preset = if (avgPreset in presetNames.indices) presetNames[avgPreset] else "SMA 3с"
                 val avgTxt = if (avgValid)
-                    " [ДУТ:" + (if (avgType == 1) "SMA" else "EMA") + " " + avgTime + "с]"
-                else " [ДУТ:?]"
+                    " [" + L.s("m_dut").removeSuffix(":") + ":" +
+                            (if (avgType == 1) "SMA" else "EMA") + " " + avgTime + L.s("sec") + "]"
+                else " [${L.s("m_dut").removeSuffix(":")}:?]"
 
                 when (st) {
                     0 -> {
-                        showMirror("КАЛИБРОВКА ДУТ", C_ALARM_R)
+                        showMirror(L.s("t_dut"), C_ALARM_R)
                         val status = when (scode) {
-                            1 -> "ERR ID$addr конфликт адресов"
+                            1 -> "ERR ID$addr ${L.s("d_conflict")}"
                             0 -> "OK ID$addr T=" + tempStr(temp) + " F=" + freq
                             2 -> "ERR ID$addr T=" + tempStr(temp) + " F=" + freq
-                            else -> "ERR ID$addr нет связи"
+                            else -> "ERR ID$addr ${L.s("d_nolink")}"
                         }
                         setMr(0, status, C_ALARM_R)
-                        setMrRow(1, pos == 0, "ID:", "$editId  (ДУТ=$addr)")
-                        setMrRow(2, pos == 1, "Уср:", "$preset$avgTxt")
-                        setMrRow(3, pos == 2, "Калибр. с топливом", null)
-                        setMrRow(4, pos == 3, "Калибр. без топлива", null)
+                        setMrRow(1, pos == 0, L.s("d_id"), "$editId  (${L.s("m_dut").removeSuffix(":")}=$addr)")
+                        setMrRow(2, pos == 1, L.s("d_avg"), "$preset$avgTxt")
+                        setMrRow(3, pos == 2, L.s("d_cf"), null)
+                        setMrRow(4, pos == 3, L.s("d_cnf"), null)
                     }
                     1 -> {
-                        showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
-                        setMr(0, "  НАПОЛНИТЕ ДАТЧИК", C_WARN)
-                        setMr(1, if (fresh) "  F = $freq Гц" else "  F = ждём...",
+                        showMirror(L.s("t_calf"), C_ACC)
+                        setMr(0, "  " + L.s("d_fill"), C_WARN)
+                        setMr(1, if (fresh) "  F = $freq Гц" else "  " + L.s("d_wait"),
                               if (fresh) C_OK_G else C_ALARM_R)
-                        setMr(2, "  СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(2, "  " + L.s("d_yesno"), C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     2 -> {
-                        showMirror("КАЛИБРОВКА С ТОПЛИВОМ", C_ACC)
-                        setMr(0, "  ОПУСТОШИТЕ ДАТЧИК", C_WARN)
-                        setMr(1, if (fresh) "  F = $freq Гц" else "  F = ждём...",
+                        showMirror(L.s("t_calf"), C_ACC)
+                        setMr(0, "  " + L.s("d_empty"), C_WARN)
+                        setMr(1, if (fresh) "  F = $freq Гц" else "  " + L.s("d_wait"),
                               if (fresh) C_OK_G else C_ALARM_R)
-                        setMr(2, "  СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(2, "  " + L.s("d_yesno"), C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     4 -> {
-                        showMirror("КАЛИБРОВКА БЕЗ ТОПЛИВА", C_ACC)
-                        setMr(0, "  Датчик пуст?", C_WARN)
-                        setMr(1, if (fresh) "  F0 = $freq Гц" else "  F0 = ждём...",
+                        showMirror(L.s("t_calnf"), C_ACC)
+                        setMr(0, "  " + L.s("d_q"), C_WARN)
+                        setMr(1, if (fresh) "  F0 = $freq Гц" else "  " + L.s("d_wait"),
                               if (fresh) C_OK_G else C_ALARM_R)
-                        setMr(2, "  СТАРТ=да  СТОП=отмена", C_DIM_G)
+                        setMr(2, "  " + L.s("d_yesno"), C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
                     else -> {
-                        showMirror("КАЛИБРОВКА ДУТ", C_ACC)
+                        showMirror(L.s("t_dut"), C_ACC)
                         val ok = (result == 0)
-                        setMr(0, if (ok) "  F_min ЗАПИСАН" else "  F_min ОШИБКА",
+                        setMr(0, "  " + L.s(if (ok) "d_saved" else "d_err", "F_min"),
                               if (ok) C_OK_G else C_ALARM_R)
-                        setMr(1, if (ok) "  F_max ЗАПИСАН" else "  F_max ОШИБКА",
+                        setMr(1, "  " + L.s(if (ok) "d_saved" else "d_err", "F_max"),
                               if (ok) C_OK_G else C_ALARM_R)
-                        setMr(2, "  СТАРТ-повтор  СТОП-выход", C_DIM_G)
+                        setMr(2, "  " + L.s("d_retry"), C_DIM_G)
                         setMr(3, "", C_FG)
                         setMr(4, "", C_FG)
                     }
@@ -439,22 +561,25 @@ class MainActivity : AppCompatActivity() {
 
             "LANG" -> {
                 val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
+                val curLang = (p.getOrNull(3) ?: "0").toIntOrNull() ?: 0
+                L.lang = curLang.coerceIn(0, 3)
+                applyLangTexts()
                 langPosCur = pos
                 menuPosCur = -1; dutPosCur = -1; calFieldCur = -1
-                showMirror("ЯЗЫК", C_ACC)
+                showMirror(L.s("t_lang"), C_ACC)
                 for (i in LANG_NAMES.indices) {
-                    setMrRow(i, i == pos, LANG_NAMES[i], if (i == pos) "*" else null)
+                    setMrRow(i, i == pos, LANG_NAMES[i], if (i == curLang) "*" else null)
                 }
                 setMr(4, "", C_FG)
-                setMr(5, "  СТАРТ-выбрать  СТОП-выход", C_DIM_G)
+                setMr(5, "  " + L.s("h_lang"), C_DIM_G)
             }
 
             "ALARM" -> {
-                showMirror("АВАРИЯ!", C_ALARM_R)
-                setMr(0, "  НЕТ ИМПУЛЬСОВ", C_FG)
-                setMr(1, "  ВВЕРХ = БЫСТРО", C_OK_G)
-                setMr(2, "  ВНИЗ = МЕДЛЕННО", C_OK_G)
-                setMr(3, "  СТОП = ОТМЕНА", C_WARN)
+                showMirror(L.s("t_alarm"), C_ALARM_R)
+                setMr(0, "  " + L.s("a_nopulse"), C_FG)
+                setMr(1, "  " + L.s("a_up"), C_OK_G)
+                setMr(2, "  " + L.s("a_down"), C_OK_G)
+                setMr(3, "  " + L.s("a_stop"), C_WARN)
                 setMr(4, "", C_FG)
                 setMr(5, "", C_FG)
             }
@@ -467,12 +592,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderState(st: UiState) {
         tvConn.text = when {
-            st.btConnected -> "Подключено: ${st.btDeviceName}"
-            st.reconnecting -> "Переподключение..."
-            else -> "Не подключено"
+            st.btConnected -> L.s("conn_on", st.btDeviceName)
+            st.reconnecting -> L.s("conn_recon")
+            else -> L.s("conn_off")
         }
         tvConn.setTextColor(if (st.btConnected) C_OK_G else C_DIM_G)
-        btnConnect.text = if (st.btConnected) "Отключить" else "Подключить"
+        btnConnect.text = L.s(if (st.btConnected) "disconnect" else "connect")
         tvError.setTextColor(C_ALARM_R)
         tvError.text = st.lastError ?: ""
 
@@ -494,6 +619,7 @@ class MainActivity : AppCompatActivity() {
         var cur = "0.00"; var total = "0.00"
         var d1 = "—"; var d2 = "—"; var v = "—"; var tbl = "0"
         var pr = -1L
+        var lg = -1
         for (i in 2 until parts.size) {
             val p = parts[i]
             val eq = p.indexOf('=')
@@ -508,39 +634,19 @@ class MainActivity : AppCompatActivity() {
                 "V" -> v = vv
                 "tbl" -> tbl = vv
                 "pr" -> pr = vv.toLongOrNull() ?: -1L
+                "lg" -> { val n = vv.toIntOrNull() ?: -1; if (n in 0..3 && n != L.lang) { L.lang = n; applyLangTexts() } }
             }
         }
-        tvState.text = "Режим: ${statusName(mode)}"
+        tvState.text = "${L.s("mode_lbl")} ${L.s("st_$mode", )}"
         tvState.setTextColor(statusColor(mode))
-        tvPause.text = if (pr >= 0) "Пауза: $pr с" else "Пауза: —"
-        tvCur.text = "Тек. доза: $cur л"
+        tvPause.text = if (pr >= 0) "${L.s("pause_lbl")} $pr ${L.s("sec")}" else "${L.s("pause_lbl")} —"
+        tvCur.text = "${L.s("curdose")} $cur ${L.s("lit")}"
         tvCur.setTextColor(C_ACC)
-        tvTotal.text = "Сумма: $total л"
-        tvVol.text = "V = $v л"
-        tvD1.text = "ДУТ1: $d1"
-        tvD2.text = "ДУТ2: $d2"
-        tvTblCount.text = "Точек: $tbl"
-    }
-
-    private fun statusName(m: String) = when (m) {
-        "IDLE" -> "ГОТОВ"
-        "RUN_FAST" -> "БЫСТРО"
-        "RUN_SLOW" -> "МЕДЛЕННО"
-        "COAST" -> "ХВОСТ"
-        "PAUSE_TIMER" -> "ПАУЗА"
-        "PAUSED_DOSE" -> "ПАУЗА ДОЗЫ"
-        "PAUSED_TIMER" -> "ПАУЗА ОТСЧ."
-        "TOPUP" -> "ДОЛИВ"
-        "POUR" -> "ПРОЛИВ"
-        "CALIB" -> "КАЛИБРОВКА"
-        "CAL_PAUSE" -> "КАЛ. ПАУЗА"
-        "CALIB_DUT" -> "КАЛ. ДУТ"
-        "PURGE" -> "ПРОДУВКА"
-        "PURGE_WAIT" -> "ПРОДУВКА ОЖИД."
-        "WAIT_POINT" -> "ОЖИД. ТОЧКИ"
-        "ALARM_DOSE" -> "АВАРИЯ!"
-        "ALARM_CAL" -> "АВАРИЯ КАЛ."
-        else -> m
+        tvTotal.text = "${L.s("sum")} $total ${L.s("lit")}"
+        tvVol.text = "V = $v ${L.s("lit")}"
+        tvD1.text = "${L.s("dut1")} $d1"
+        tvD2.text = "${L.s("dut2")} $d2"
+        tvTblCount.text = "${L.s("points")} $tbl"
     }
 
     private fun statusColor(m: String): Int = when {
@@ -556,7 +662,7 @@ class MainActivity : AppCompatActivity() {
         if (t.rows.isEmpty()) { tv.text = ""; return }
         val sb = StringBuilder(t.title).append('\n')
         for (r in t.rows) {
-            sb.append(String.format(Locale.US, "%8d  %8.2f л%n", r.raw, r.liters))
+            sb.append(String.format(Locale.US, "%8d  %8.2f %s%n", r.raw, r.liters, L.s("lit")))
         }
         tv.text = sb.toString()
     }
@@ -566,7 +672,7 @@ class MainActivity : AppCompatActivity() {
     private fun showDeviceDialog() {
         val devs = bt.pairedDevices()
         if (devs.isEmpty()) {
-            Toast.makeText(this, "Устройств нет — подождите 15–20 с (идёт скан)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, L.s("dlg_nodev"), Toast.LENGTH_SHORT).show()
             return
         }
         val names = devs.map { d ->
@@ -574,9 +680,9 @@ class MainActivity : AppCompatActivity() {
             "$n  [${d.address}]"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Выберите модуль")
+            .setTitle(L.s("dlg_pick"))
             .setItems(names) { _, which -> bt.connect(devs[which]) }
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(L.s("dlg_close"), null)
             .show()
     }
 
@@ -599,37 +705,37 @@ class MainActivity : AppCompatActivity() {
     private fun exportCsv() {
         val st = bt.state.value
         if (st.table1.rows.isEmpty() && st.table2.rows.isEmpty()) {
-            Toast.makeText(this, "Таблицы пусты", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, L.s("dlg_empty"), Toast.LENGTH_SHORT).show()
             return
         }
         askBrand(st)
     }
 
     private fun askBrand(st: UiState) {
-        val et = EditText(this).apply { hint = "Марка машины" }
+        val et = EditText(this).apply { hint = L.s("dlg_brand_h") }
         AlertDialog.Builder(this)
-            .setTitle("Марка")
+            .setTitle(L.s("dlg_brand_t"))
             .setView(et)
-            .setPositiveButton("ОК") { _, _ ->
+            .setPositiveButton(L.s("dlg_ok")) { _, _ ->
                 carBrand = et.text.toString().trim()
                 askPlate(st)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(L.s("dlg_cancel"), null)
             .show()
     }
 
     private fun askPlate(st: UiState) {
-        val et = EditText(this).apply { hint = "Гос номер" }
+        val et = EditText(this).apply { hint = L.s("dlg_plate_h") }
         AlertDialog.Builder(this)
-            .setTitle("Гос номер")
+            .setTitle(L.s("dlg_plate_t"))
             .setView(et)
-            .setPositiveButton("ОК") { _, _ ->
+            .setPositiveButton(L.s("dlg_ok")) { _, _ ->
                 val plate = et.text.toString().trim()
                     .uppercase().replace(" ", "")
                 carPlate = plate
                 doExport(st)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(L.s("dlg_cancel"), null)
             .show()
     }
 
@@ -676,9 +782,9 @@ class MainActivity : AppCompatActivity() {
             intent.type = "text/csv"
             intent.putExtra(Intent.EXTRA_STREAM, uri)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(intent, "Экспорт CSV"))
+            startActivity(Intent.createChooser(intent, L.s("export")))
         } catch (e: Exception) {
-            Toast.makeText(this, "Ошибка экспорта: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, L.s("dlg_err", e.message ?: ""), Toast.LENGTH_SHORT).show()
         }
     }
 }
