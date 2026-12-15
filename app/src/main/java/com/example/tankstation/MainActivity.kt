@@ -53,11 +53,10 @@ object L {
         "send" to arrayOf("Выгрузить таблицу (BT)", "Send table (BT)", "Wyslij tab. (BT)", "Кесте жiber (BT)"),
         "export" to arrayOf("Экспорт CSV", "Export CSV", "Eksport CSV", "CSV экспорт"),
         "wipe" to arrayOf("Очистить таблицу", "Wipe table", "Wyczysc tab.", "Кестені тазалау"),
-        "log" to arrayOf("Журнал", "Log", "Dziennik", "Журнал"),
         "mode_lbl" to arrayOf("Режим:", "Mode:", "Tryb:", "Режим:"),
         "pause_lbl" to arrayOf("Пауза:", "Pause:", "Pauza:", "Куту:"),
         "curdose" to arrayOf("Тек. доза:", "Dose:", "Dawka:", "Доза:"),
-        "sum" toArrayOf("Сумма:", "Total:", "Suma:", "Барлыгы:") as Any, // placeholder replaced below
+        "sum" to arrayOf("Сумма:", "Total:", "Suma:", "Барлыгы:"),
         "dut1" to arrayOf("ДУТ1:", "FSL1:", "Czuj1:", "ДУТ1:"),
         "dut2" to arrayOf("ДУТ2:", "FSL2:", "Czuj2:", "ДУТ2:"),
         "points" to arrayOf("Точек:", "Points:", "Punktow:", "Нуктелер:"),
@@ -108,7 +107,6 @@ object L {
         "a_down" to arrayOf("ВНИЗ = МЕДЛЕННО", "DOWN = SLOW", "DOL = WOLNO", "ТОМЕН = БАЯУ"),
         "a_stop" to arrayOf("СТОП = ОТМЕНА", "STOP = CANCEL", "STOP = ANULUJ", "СТОП = БОЛД."),
         "h_lang" to arrayOf("СТАРТ-выбрать  СТОП-выход", "START-sel  STOP-exit", "START-wyb  STOP-wyj", "СТАРТ-танда  СТОП-шиг"),
-        // статусы
         "st_IDLE" to arrayOf("ГОТОВ", "READY", "GOTOWY", "ДАЙЫН"),
         "st_RUN_FAST" to arrayOf("БЫСТРО", "FAST", "SZYBKO", "ЖЫЛДАМ"),
         "st_RUN_SLOW" to arrayOf("МЕДЛЕННО", "SLOW", "WOLNO", "БАЯУ"),
@@ -126,7 +124,6 @@ object L {
         "st_WAIT_POINT" to arrayOf("ОЖИД. ТОЧКИ", "WAIT POINT", "CZEKA PUNKT", "НУКТЕ КУТУ"),
         "st_ALARM_DOSE" to arrayOf("АВАРИЯ!", "ALARM!", "ALARM!", "ДАГДАРЫС!"),
         "st_ALARM_CAL" to arrayOf("АВАРИЯ КАЛ.", "CALIB ALARM", "ALARM KALIBR.", "КАЛИБР. ДАГДАРЫС"),
-        // диалоги
         "dlg_empty" to arrayOf("Таблицы пусты", "Tables empty", "Tabele puste", "Кестелер бос"),
         "dlg_err" to arrayOf("Ошибка экспорта: %s", "Export error: %s", "Blad eksportu: %s", "Экспорт катесі: %s"),
         "dlg_brand_t" to arrayOf("Марка", "Brand", "Marka", "Марка"),
@@ -137,7 +134,7 @@ object L {
         "dlg_cancel" to arrayOf("Отмена", "Cancel", "Anuluj", "Болдырмау"),
         "dlg_pick" to arrayOf("Выберите модуль", "Select module", "Wybierz modul", "Модуль танданыз"),
         "dlg_close" to arrayOf("Закрыть", "Close", "Zamknij", "Жабу"),
-        "dlg_nodev" to arrayOf("Устройств нет — подождите 15–20 с (идёт скан)", "No devices — wait 15-20 s (scanning)", "Brak urzadzen — czekaj 15-20 s", "Курылгы жок — 15-20 с кут"),
+        "dlg_nodev" to arrayOf("Устройств нет — подождите 15-20 с (идёт скан)", "No devices — wait 15-20 s", "Brak urzadzen — czekaj 15-20 s", "Курылгы жок — 15-20 с кут"),
         "conn_on" to arrayOf("Подключено: %s", "Connected: %s", "Polaczono: %s", "Косылды: %s"),
         "conn_recon" to arrayOf("Переподключение...", "Reconnecting...", "Ponowne laczenie...", "Кайта косылуда..."),
         "conn_off" to arrayOf("Не подключено", "Not connected", "Nie polaczono", "Косылмаган")
@@ -166,7 +163,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTblCount: TextView
     private lateinit var tvTable1: TextView
     private lateinit var tvTable2: TextView
-    private lateinit var tvLog: TextView
     private lateinit var btnConnect: Button
     private lateinit var graph: GraphView
 
@@ -183,6 +179,7 @@ class MainActivity : AppCompatActivity() {
     private var carBrand: String = ""
     private var carPlate: String = ""
 
+    // Палитра станции
     private val C_FG = 0xFFFFFFFF.toInt()
     private val C_WARN = 0xFFFFD600.toInt()
     private val C_ALARM_R = 0xFFFF1744.toInt()
@@ -215,7 +212,6 @@ class MainActivity : AppCompatActivity() {
         tvTblCount = findViewById(R.id.tvTblCount)
         tvTable1 = findViewById(R.id.tvTable1)
         tvTable2 = findViewById(R.id.tvTable2)
-        tvLog = findViewById(R.id.tvLog)
         btnConnect = findViewById(R.id.btnConnect)
         graph = findViewById(R.id.graphView)
 
@@ -246,10 +242,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnDown).setOnClickListener { bt.send("DOWN") }
         findViewById<Button>(R.id.btnSendTable).setOnClickListener { bt.send("STARTLONG") }
         findViewById<Button>(R.id.btnWipe).setOnClickListener { bt.send("WIPE") }
-        findViewById<Button>(R.id.btnLog).setOnClickListener {
-            tvLog.visibility =
-                if (tvLog.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
         findViewById<Button>(R.id.btnExportCsv).setOnClickListener { exportCsv() }
 
         uiScope.launch {
@@ -278,7 +270,7 @@ class MainActivity : AppCompatActivity() {
         val textIds = listOf(
             R.id.tvConn, R.id.tvError, R.id.tvState, R.id.tvPause, R.id.tvCur,
             R.id.tvTotal, R.id.tvVol, R.id.tvD1, R.id.tvD2, R.id.tvTblCount,
-            R.id.tvTable1, R.id.tvTable2, R.id.tvLog,
+            R.id.tvTable1, R.id.tvTable2,
             R.id.tvMrTitle, R.id.tvMr0, R.id.tvMr1, R.id.tvMr2,
             R.id.tvMr3, R.id.tvMr4, R.id.tvMr5
         )
@@ -290,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         val btnIds = listOf(
             R.id.btnConnect, R.id.btnStart, R.id.btnStop, R.id.btnMode,
             R.id.btnUp, R.id.btnDown, R.id.btnSendTable, R.id.btnWipe,
-            R.id.btnLog, R.id.btnExportCsv
+            R.id.btnExportCsv
         )
         for (id in btnIds) {
             val b = findViewById<Button>(id) ?: continue
@@ -317,14 +309,14 @@ class MainActivity : AppCompatActivity() {
         tvMrTitle.textSize = 14f
         for (i in 0 until 6) {
             tvMr[i].typeface = mono
-            tvMr[i].textSize = 12f                 // компактнее — 6 строк влезают
+            tvMr[i].textSize = 12f
             tvMr[i].includeFontPadding = false
             tvMr[i].setPadding(dp(8f), dp(2f), dp(8f), dp(2f))
             tvMr[i].setBackgroundColor(C_ROW_BG)
         }
     }
 
-    // Тексты кнопок и заголовков — на текущем языке
+    // Тексты кнопок — на текущем языке (стрелки оставляем символами)
     private fun applyLangTexts() {
         btnConnect.text = L.s(if (bt.state.value.btConnected) "disconnect" else "connect")
         findViewById<Button>(R.id.btnStart).text = L.s("start")
@@ -333,8 +325,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSendTable).text = L.s("send")
         findViewById<Button>(R.id.btnExportCsv).text = L.s("export")
         findViewById<Button>(R.id.btnWipe).text = L.s("wipe")
-        findViewById<Button>(R.id.btnLog).text = L.s("log")
-        // стрелки оставляем символами
         findViewById<Button>(R.id.btnUp).text = "←"
         findViewById<Button>(R.id.btnDown).text = "→"
     }
@@ -371,7 +361,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             "CAL" -> {
-                if (i < 1 || i > 4) return
+                if (i < 1 || i > 4) return          // строки 1..4 = поля 0..3
                 val target = i - 1
                 val p = calFieldCur
                 if (p < 0) return
@@ -405,6 +395,7 @@ class MainActivity : AppCompatActivity() {
         tvMr[i].setBackgroundColor(C_ROW_BG)
     }
 
+    // Строка в стиле дисплея: курсор на сером фоне, метка белым, значение зелёным
     private fun setMrRow(i: Int, cursor: Boolean, label: String, value: String? = null,
                          valueColor: Int = C_OK_G) {
         val sb = SpannableStringBuilder()
@@ -497,10 +488,10 @@ class MainActivity : AppCompatActivity() {
 
                 val presetNames = arrayOf("SMA 3с", "SMA 5с", "SMA 10с", "EMA 5с", "EMA 10с", "EMA 20с")
                 val preset = if (avgPreset in presetNames.indices) presetNames[avgPreset] else "SMA 3с"
+                val dutW = L.s("m_dut").removeSuffix(":")
                 val avgTxt = if (avgValid)
-                    " [" + L.s("m_dut").removeSuffix(":") + ":" +
-                            (if (avgType == 1) "SMA" else "EMA") + " " + avgTime + L.s("sec") + "]"
-                else " [${L.s("m_dut").removeSuffix(":")}:?]"
+                    " [$dutW:" + (if (avgType == 1) "SMA" else "EMA") + " " + avgTime + L.s("sec") + "]"
+                else " [$dutW:?]"
 
                 when (st) {
                     0 -> {
@@ -512,7 +503,7 @@ class MainActivity : AppCompatActivity() {
                             else -> "ERR ID$addr ${L.s("d_nolink")}"
                         }
                         setMr(0, status, C_ALARM_R)
-                        setMrRow(1, pos == 0, L.s("d_id"), "$editId  (${L.s("m_dut").removeSuffix(":")}=$addr)")
+                        setMrRow(1, pos == 0, L.s("d_id"), "$editId  ($dutW=$addr)")
                         setMrRow(2, pos == 1, L.s("d_avg"), "$preset$avgTxt")
                         setMrRow(3, pos == 2, L.s("d_cf"), null)
                         setMrRow(4, pos == 3, L.s("d_cnf"), null)
@@ -562,8 +553,10 @@ class MainActivity : AppCompatActivity() {
             "LANG" -> {
                 val pos = (p.getOrNull(2) ?: "0").toIntOrNull() ?: 0
                 val curLang = (p.getOrNull(3) ?: "0").toIntOrNull() ?: 0
-                L.lang = curLang.coerceIn(0, 3)
-                applyLangTexts()
+                if (curLang != L.lang) {
+                    L.lang = curLang.coerceIn(0, 3)
+                    applyLangTexts()
+                }
                 langPosCur = pos
                 menuPosCur = -1; dutPosCur = -1; calFieldCur = -1
                 showMirror(L.s("t_lang"), C_ACC)
@@ -607,9 +600,6 @@ class MainActivity : AppCompatActivity() {
         graph.data1 = st.table1.rows
         graph.data2 = st.table2.rows
         graph.invalidate()
-
-        tvLog.setTextColor(C_DIM_G)
-        tvLog.text = if (st.log.isEmpty()) "" else st.log.joinToString("\n")
     }
 
     private fun renderStatus(line: String) {
@@ -634,10 +624,16 @@ class MainActivity : AppCompatActivity() {
                 "V" -> v = vv
                 "tbl" -> tbl = vv
                 "pr" -> pr = vv.toLongOrNull() ?: -1L
-                "lg" -> { val n = vv.toIntOrNull() ?: -1; if (n in 0..3 && n != L.lang) { L.lang = n; applyLangTexts() } }
+                "lg" -> {
+                    val n = vv.toIntOrNull() ?: -1
+                    if (n in 0..3 && n != L.lang) {
+                        L.lang = n
+                        applyLangTexts()
+                    }
+                }
             }
         }
-        tvState.text = "${L.s("mode_lbl")} ${L.s("st_$mode", )}"
+        tvState.text = "${L.s("mode_lbl")} ${L.s("st_$mode")}"
         tvState.setTextColor(statusColor(mode))
         tvPause.text = if (pr >= 0) "${L.s("pause_lbl")} $pr ${L.s("sec")}" else "${L.s("pause_lbl")} —"
         tvCur.text = "${L.s("curdose")} $cur ${L.s("lit")}"
@@ -667,7 +663,7 @@ class MainActivity : AppCompatActivity() {
         tv.text = sb.toString()
     }
 
-    // ---------- Выбор устройства ----------
+    // ---------- Выбор устройства: только имена, без MAC ----------
 
     private fun showDeviceDialog() {
         val devs = bt.pairedDevices()
@@ -676,8 +672,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val names = devs.map { d ->
-            val n = try { d.name } catch (_: SecurityException) { "?" }
-            "$n  [${d.address}]"
+            try { d.name } catch (_: SecurityException) { "?" }
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(L.s("dlg_pick"))
