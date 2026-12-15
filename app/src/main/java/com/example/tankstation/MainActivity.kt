@@ -229,6 +229,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         applyStationStyle()
+
+        // Журнал больше не нужен — скрываем кнопку и текст лога
+        findViewById<View>(R.id.btnLog)?.visibility = View.GONE
+        findViewById<View>(R.id.tvLog)?.visibility = View.GONE
+
         requestPerms()
 
         btnConnect.setOnClickListener {
@@ -316,7 +321,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Тексты кнопок — на текущем языке (стрелки оставляем символами)
+    // Тексты кнопок — на текущем языке. Стрелки не трогаем:
+    // их вид и порядок задаёт activity_main.xml
     private fun applyLangTexts() {
         btnConnect.text = L.s(if (bt.state.value.btConnected) "disconnect" else "connect")
         findViewById<Button>(R.id.btnStart).text = L.s("start")
@@ -325,8 +331,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSendTable).text = L.s("send")
         findViewById<Button>(R.id.btnExportCsv).text = L.s("export")
         findViewById<Button>(R.id.btnWipe).text = L.s("wipe")
-        findViewById<Button>(R.id.btnUp).text = "←"
-        findViewById<Button>(R.id.btnDown).text = "→"
     }
 
     // ---------- Тап по строке зеркала ----------
@@ -609,7 +613,6 @@ class MainActivity : AppCompatActivity() {
         var cur = "0.00"; var total = "0.00"
         var d1 = "—"; var d2 = "—"; var v = "—"; var tbl = "0"
         var pr = -1L
-        var lg = -1
         for (i in 2 until parts.size) {
             val p = parts[i]
             val eq = p.indexOf('=')
