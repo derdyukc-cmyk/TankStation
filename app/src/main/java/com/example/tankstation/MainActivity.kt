@@ -230,10 +230,6 @@ class MainActivity : AppCompatActivity() {
 
         applyStationStyle()
 
-        // Журнал больше не нужен — скрываем кнопку и текст лога
-        findViewById<View>(R.id.btnLog)?.visibility = View.GONE
-        findViewById<View>(R.id.tvLog)?.visibility = View.GONE
-
         requestPerms()
 
         btnConnect.setOnClickListener {
